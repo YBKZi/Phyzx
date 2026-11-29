@@ -52,12 +52,19 @@ function Columns({ items, highlightLast }) {
 // Colonne scorrevoli per storie lunghe: parte dal mese più recente, gennaio mostra l'anno
 function ScrollColumns({ items }) {
   const ref = useRef(null);
+  const [cw, setCw] = useState(320);
   const max = Math.max(1, ...items.map(i => i.value));
-  useEffect(() => { if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth; }, [items.length]);
-  const W = 26;
+  // la larghezza delle colonne è quella di 12 mesi sullo schermo; gli altri mesi stanno fuori, a sinistra
+  useEffect(() => {
+    const el = ref.current; if (!el) return;
+    const upd = () => setCw(el.clientWidth - 8);
+    upd(); const ro = new ResizeObserver(upd); ro.observe(el); return () => ro.disconnect();
+  }, []);
+  const W = Math.max(14, (cw - 11 * 4) / 12);
+  useEffect(() => { if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth; }, [items.length, W]);
   return (
     <div ref={ref} style={{ overflowX: 'auto', margin: '0 -4px', padding: '0 4px', scrollbarWidth: 'none' }}>
-      <div style={{ width: items.length * (W + 4), minWidth: '100%' }}>
+      <div style={{ width: items.length * (W + 4) - 4, minWidth: '100%' }}>
         <div style={{ height: 96, display: 'flex', alignItems: 'flex-end', gap: 4 }}>
           {items.map((it, i) => (
             <div key={it.key} style={{ width: W, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', gap: 4, flexShrink: 0 }}>
@@ -134,7 +141,6 @@ function Improvement({ model }) {
 
 export default function Analysis({ model, unit, onFile, importing, msg, profile, onProfiles }) {
   const [recRange, setRecRange] = useState('12m');
-  const [monRange, setMonRange] = useState('12m');
   const t = makeT('it');
   const a = useMemo(() => buildAnalysis(model, todayStr()), [model]);
   if (!a) return null;
@@ -159,13 +165,8 @@ export default function Analysis({ model, unit, onFile, importing, msg, profile,
       <Improvement model={model} />
 
       <Card>
-        <Title icon="bars" tone="#2F8CFF" sub={monRange === 'all' && a.monthsAll.length > 12 ? `${a.monthsAll.length} mesi · scorri` : 'ultimi 12 mesi'}>Allenamenti al mese</Title>
-        {a.monthsAll.length > 12 && (
-          <div style={{ marginBottom: 12 }}><Segmented small value={monRange} onChange={setMonRange} options={[{ value: '12m', label: '12 mesi' }, { value: 'all', label: 'Tutta la storia' }]} /></div>
-        )}
-        {monRange === 'all' && a.monthsAll.length > 12
-          ? <ScrollColumns items={a.monthsAll.map(m => ({ key: m.key, label: MONTHS[m.month], month: m.month, year: m.year, value: m.workouts }))} />
-          : <Columns highlightLast items={a.months.map(m => ({ key: m.key, label: MONTHS[m.month], value: m.workouts }))} />}
+        <Title icon="bars" tone="#2F8CFF">Allenamenti al mese</Title>
+        <ScrollColumns items={a.monthsAll.map(m => ({ key: m.key, label: MONTHS[m.month], month: m.month, year: m.year, value: m.workouts }))} />
       </Card>
 
       <Card>

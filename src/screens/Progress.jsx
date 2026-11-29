@@ -64,7 +64,7 @@ function PrimeCard({ names, model, colorOf, exLang, lang }) {
                   <p className="prime-txt">
                     {est.n === 1
                       ? <>Il prime l'hai già ripreso una volta partendo da qui: dal {dateMedium(lang, est.from.date)} ci hai messo {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</>
-                      : <>Le ultime {est.n} volte che hai ripreso il prime partendo da qui ci hai messo in genere {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'} (l'ultima dal {dateMedium(lang, est.from.date)}).</>}
+                      : <>Le ultime {est.n} volte che hai ripreso il prime partendo da qui ci hai messo in genere {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'} (tra queste, quella dal {dateMedium(lang, est.from.date)}).</>}
                   </p>
                 ) : (
                   <p className="prime-txt">

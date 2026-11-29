@@ -312,16 +312,7 @@ export function primeEstimate(hist, today = todayStr()) {
   const ratio = last.e1rm / best.e1rm;
   if (bi === hist.length - 1 || last.e1rm >= best.e1rm * (1 - tol)) return { prime: true, last, best, ratio: Math.min(1, ratio) };
 
-  // 1) recuperi reali già avvenuti partendo da questo livello
-  // solo recuperi di un prime paragonabile al record (≥95%) e dal livello assoluto di oggi
-  const eps = reattainments(hist, last.e1rm, last.bw, best.e1rm * 0.95).slice(-3);
-  if (eps.length) {
-    const days = Math.max(1, Math.round(median(eps.map(e => e.days))));
-    const sessions = Math.max(1, Math.round(median(eps.map(e => e.sessions))));
-    return { prime: false, kind: 'reattain', last, best, ratio, n: eps.length, from: eps[eps.length - 1].from, days, sessions };
-  }
-
-  // 2) prima salita al record, accorciata perché il prime è già stato avuto
+  // salita originale al record, dall'ultima volta che si era a questo livello prima di raggiungerlo
   const band = last.bw ? Math.max(1, Math.round(last.e1rm * 0.05)) : last.e1rm * 0.05;
   const level = last.e1rm - band;
   const floor = last.bw ? last.e1rm - Math.max(3, Math.round(last.e1rm * 0.12)) : last.e1rm * 0.9;
@@ -330,14 +321,29 @@ export function primeEstimate(hist, today = todayStr()) {
     const e = hist[i].e1rm;
     if (below && e >= level) { li = i; below = false; } else if (e < floor) { below = true; li = -1; }
   }
-  if (li < 0) return { prime: false, last, best, ratio, noPrecedent: true };
-  li = closestIdx(hist, li, bi, last.e1rm);
-  const from = hist[li];
-  const firstDays = activeDays(hist, li, bi), firstSessions = bi - li;
+  if (li >= 0) li = closestIdx(hist, li, bi, last.e1rm);
+  const first = li >= 0 ? hist[li] : null;
+  const firstDays = li >= 0 ? activeDays(hist, li, bi) : 0, firstSessions = li >= 0 ? bi - li : 0;
+  // la sessione d'origine conta come punto di riferimento solo se il livello coincide (±2%)
+  const exact = first && Math.abs(first.e1rm - last.e1rm) <= last.e1rm * (last.bw ? 0 : 0.02);
+
+  // 1) recuperi reali già avvenuti partendo da questo livello (solo di un prime paragonabile al record, ≥95%)
+  const eps = reattainments(hist, last.e1rm, last.bw, best.e1rm * 0.95).slice(-3);
+  if (eps.length || exact) {
+    const all = exact ? [{ from: first, days: firstDays, sessions: firstSessions }, ...eps] : eps;
+    const days = Math.max(1, Math.round(median(all.map(e => e.days))));
+    const sessions = Math.max(1, Math.round(median(all.map(e => e.sessions))));
+    // punto segnato nel grafico: la salita originale se il livello coincide, altrimenti l'ultimo recupero
+    const from = exact ? first : eps[eps.length - 1].from;
+    return { prime: false, kind: 'reattain', last, best, ratio, n: all.length, from, days, sessions, origin: !!exact };
+  }
+
+  // 2) prima salita al record, accorciata perché il prime è già stato avuto
+  if (!first) return { prime: false, last, best, ratio, noPrecedent: true };
   const age = Math.max(0, daysBetween(best.date, today));
   const factor = 0.45 + 0.55 * Math.min(1, age / 730);
   const days = Math.max(1, Math.round(firstDays * factor)), sessions = Math.max(1, Math.round(firstSessions * factor));
-  return { prime: false, kind: 'model', last, best, ratio, from, days, sessions, firstDays, firstSessions, factor, age };
+  return { prime: false, kind: 'model', last, best, ratio, from: first, days, sessions, firstDays, firstSessions, factor, age };
 }
 
 export const trainingPeriods = raw => analyzeTrainingPeriods(raw);

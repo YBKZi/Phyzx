@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { translateExercise, GROUP_COLOR } from '../lib/core.js';
 import { todayStr } from '../lib/stats.js';
-import { buildAnalysis } from '../lib/analytics.js';
+import { buildAnalysis, improvementByPeriod } from '../lib/analytics.js';
 import { dateShort, dateDay, wu, num, pct } from '../lib/i18n.js';
 import { Card, Label, Stat, Delta, DeltaPill, Hero, CardTitle, Ring, CountUp, PRBadge, Donut, Segmented, COLORS } from '../ui/kit.jsx';
 import PageHeader from '../ui/PageHeader.jsx';
@@ -93,6 +93,45 @@ function Row({ left, right, sub }) {
 
 const fmtSpan = days => (days >= 365 ? `${num(days / 365, 1)} anni` : days >= 60 ? `${Math.round(days / 30.4)} mesi` : `${days} giorni`);
 
+function Improvement({ model }) {
+  const [win, setWin] = useState('all');
+  const days = { '1m': 30, '3m': 91, '6m': 183, '1a': 365, all: 0 }[win];
+  const r = useMemo(() => improvementByPeriod(model, days), [model, days]);
+  const tone = v => (v > 0.0005 ? COLORS.up : v < -0.0005 ? COLORS.down : COLORS.flat);
+  const max = Math.max(0.01, ...r.periods.map(p => Math.abs(p.avg)));
+  const fmtP = v => `${v > 0.0005 ? '+' : v < -0.0005 ? '−' : ''}${num(Math.abs(v) * 100, 1)}%`;
+  return (
+    <Card>
+      <Title icon="progress" tone="#1FD17A">Miglioramento medio</Title>
+      <div style={{ marginBottom: 14 }}>
+        <Segmented small value={win} onChange={setWin} options={[{ value: '1m', label: '1M' }, { value: '3m', label: '3M' }, { value: '6m', label: '6M' }, { value: '1a', label: '1A' }, { value: 'all', label: 'Tutto' }]} />
+      </div>
+      {r.avg == null ? <div className="muted" style={{ fontSize: 13, padding: '8px 0' }}>Nessun confronto tra sessioni in questo intervallo.</div> : (
+        <>
+          <div className="row" style={{ alignItems: 'baseline', gap: 10, marginBottom: 16 }}>
+            <span className="mono" style={{ fontSize: 34, letterSpacing: '-0.04em', color: tone(r.avg) }}>{fmtP(r.avg)}</span>
+            <span className="muted" style={{ fontSize: 13 }}>a sessione · {r.n} confronti</span>
+          </div>
+          <div style={{ display: 'grid', gap: 14 }}>
+            {r.periods.map(p => (
+              <div key={p.start}>
+                <div className="row between" style={{ marginBottom: 6 }}>
+                  <span style={{ fontSize: 13.5 }}>{dateDay('it', p.start)}{p.start.slice(0, 4) !== todayStr().slice(0, 4) ? ` ${p.start.slice(2, 4)}` : ''} → {dateDay('it', p.end)}{p.end.slice(0, 4) !== todayStr().slice(0, 4) ? ` ${p.end.slice(2, 4)}` : ''}</span>
+                  <span className="mono" style={{ fontSize: 13.5, color: tone(p.avg) }}>{fmtP(p.avg)}</span>
+                </div>
+                <div style={{ height: 8, borderRadius: 4, background: 'var(--surface-2)', position: 'relative', overflow: 'hidden' }}>
+                  <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.max(3, (Math.abs(p.avg) / max) * 100)}%`, borderRadius: 4, background: tone(p.avg) }} />
+                </div>
+                <div className="muted" style={{ fontSize: 11.5, marginTop: 5 }}>{p.n} confronti · {p.exercises} {p.exercises === 1 ? 'esercizio' : 'esercizi'}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
 export default function Analysis({ model, unit, onFile, importing, msg, profile, onProfiles }) {
   const [recRange, setRecRange] = useState('12m');
   const [monRange, setMonRange] = useState('12m');
@@ -116,6 +155,8 @@ export default function Analysis({ model, unit, onFile, importing, msg, profile,
         <Stat value={num(o.setsPerWorkout, 1)} label="Serie per allenamento" />
         <Stat value={num(o.exPerWorkout, 1)} label="Esercizi per allenamento" />
       </div>
+
+      <Improvement model={model} />
 
       <Card>
         <Title icon="bars" tone="#2F8CFF" sub={monRange === 'all' && a.monthsAll.length > 12 ? `${a.monthsAll.length} mesi · scorri` : 'ultimi 12 mesi'}>Allenamenti al mese</Title>

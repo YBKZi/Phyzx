@@ -147,3 +147,26 @@ export function buildAnalysis(model, today = todayStr()) {
     stagnant: stagnant.slice(0, 5), bests: bests.slice(0, 8), frequent, reps, loadedSets,
   };
 }
+
+
+// Miglioramento medio da una sessione all'altra, su tutti gli esercizi, per periodo di allenamento continuo
+// (pause > 14 giorni tra due workout qualsiasi). Contano solo i passaggi consecutivi senza pausa in mezzo
+// (stessa regola dei periodi nell'elenco sessioni); i salti oltre ±60% sono scartati come errori di inserimento.
+export function improvementByPeriod(model, windowDays, today = todayStr()) {
+  const dates = [...new Set(model.workouts.map(w => w.date))].sort();
+  const periods = [];
+  dates.forEach((d, i) => { if (i === 0 || daysBetween(dates[i - 1], d) > 14) periods.push({ start: d, end: d, vals: [], ex: new Set() }); periods[periods.length - 1].end = d; });
+  const periodOf = d => { for (let i = periods.length - 1; i >= 0; i--) if (d >= periods[i].start) return periods[i]; return null; };
+  const cutoff = windowDays ? addDays(today, -windowDays) : null;
+  Object.entries(model.history).forEach(([name, h]) => h.forEach(s => {
+    if (s.deltaPct == null || !s.prev || Math.abs(s.deltaPct) > 0.6) return;
+    if (daysBetween(s.prev.date, s.date) > 14) return;
+    if (cutoff && s.date < cutoff) return;
+    const pd = periodOf(s.date); if (!pd) return;
+    pd.vals.push(s.deltaPct); pd.ex.add(name);
+  }));
+  const mean = a => a.reduce((x, v) => x + v, 0) / a.length;
+  const used = periods.filter(p => p.vals.length).reverse().map(p => ({ start: p.start, end: p.end, avg: mean(p.vals), n: p.vals.length, exercises: p.ex.size }));
+  const all = used.flatMap((_, i) => periods.filter(p => p.vals.length).reverse()[i].vals);
+  return { periods: used, avg: all.length ? mean(all) : null, n: all.length };
+}

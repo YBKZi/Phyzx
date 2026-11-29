@@ -51,11 +51,11 @@ function PrimeCard({ names, model, colorOf, exLang, lang }) {
             <div className="row between" style={{ gap: 10 }}>
               <span className="prime-name"><span className="dot" style={{ background: colorOf(n) }} />{translateExercise(n, exLang)}</span>
               {est.prime
-                ? <span className="prime-badge">Nel prime</span>
+                ? <span className="prime-badge"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12.4 2.2c.3 2.6-.9 4.2-2.3 5.8C8.5 9.8 7 11.6 7 14.4A5 5 0 0 0 12 19.4a5 5 0 0 0 5-5c0-2-.9-3.5-1.9-4.6-.2 1-.7 1.8-1.5 2.3.5-3.2-.1-6.9-1.2-9.9z" fill="currentColor" /><path d="M12 21.8a7.2 7.2 0 0 1-7.2-7.2c0-3 1.7-5.1 3.3-6.9C9.600 6 10.600 4.800 10.600 3c.2 0 4.700 2.600 4.700 7.600 1.700-.7 2.200-2.600 2.200-2.600 1.600 1.800 2.900 4.200 2.900 6.600A7.200 7.200 0 0 1 12 21.800z" fill="currentColor" opacity=".35" /></svg>Nel prime</span>
                 : <span className="prime-pct">{Math.round(est.ratio * 100)}% del record</span>}
             </div>
-            <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? '#1FD17A' : colorOf(n) }} /></div>
-            {est.prime && <p className="prime-txt">Sei al massimo su questo esercizio.</p>}
+            <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
+            {est.prime && <p className="prime-txt fire-txt">Sei al massimo su questo esercizio.</p>}
             {!est.prime && est.noPrecedent && <p className="prime-txt">Questo livello non l'hai mai toccato prima del record, quindi non ho un precedente su cui stimare i tempi.</p>}
             {!est.prime && est.from && (
               <>

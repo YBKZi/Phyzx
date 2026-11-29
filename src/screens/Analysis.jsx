@@ -140,7 +140,6 @@ function Improvement({ model }) {
 }
 
 export default function Analysis({ model, unit, onFile, importing, msg, profile, onProfiles }) {
-  const [recRange, setRecRange] = useState('12m');
   const t = makeT('it');
   const a = useMemo(() => buildAnalysis(model, todayStr()), [model]);
   if (!a) return null;
@@ -241,13 +240,8 @@ export default function Analysis({ model, unit, onFile, importing, msg, profile,
       </div>
 
       <Card>
-        <Title icon="trophy" tone="#FFC439" sub={recRange === 'all' ? `${a.records.monthsAll.length} mesi · scorri` : 'ultimi 12 mesi'}>Record per mese</Title>
-        {a.records.monthsAll.length > 12 && (
-          <div style={{ marginBottom: 12 }}><Segmented small value={recRange} onChange={setRecRange} options={[{ value: '12m', label: '12 mesi' }, { value: 'all', label: 'Tutta la storia' }]} /></div>
-        )}
-        {recRange === 'all' && a.records.monthsAll.length > 12
-          ? <ScrollColumns items={a.records.monthsAll.map(m => ({ key: m.key, label: MONTHS[m.month], month: m.month, year: m.year, value: m.workouts }))} />
-          : <Columns highlightLast items={a.records.months.map(m => ({ key: m.key, label: MONTHS[m.month], value: m.workouts }))} />}
+        <Title icon="trophy" tone="#FFC439">Record per mese</Title>
+        <ScrollColumns items={a.records.monthsAll.map(m => ({ key: m.key, label: MONTHS[m.month], month: m.month, year: m.year, value: m.workouts }))} />
       </Card>
 
       <Card>

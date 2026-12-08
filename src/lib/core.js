@@ -68,7 +68,48 @@ export const EXERCISE_TO_GROUP = {
   'Wrist Curl':'Avambracci','Reverse Wrist Curl':'Avambracci','Cable Wrist Curl':'Avambracci',
   'Dumbbell Reverse Wrist Curl':'Avambracci',
   'Football':'Altro','Skiers':'Altro',
+  'Dumbbell Lunges':'Gambe','Dumbbell Squat':'Gambe','Dumbbell Calf Raise':'Gambe',
+  'Dumbbell Front Raise':'Spalle','Dumbbell Upright Row':'Spalle','Pike Push Ups':'Spalle',
+  'Bayesian Curl':'Bicipiti','Seated Dumbbell Curl':'Bicipiti','Cable Curl':'Bicipiti',
+  'Machine Fly':'Petto','Dumbbell Fly':'Petto','Push Ups':'Petto','Decline Push Ups':'Petto','Incline Push Ups':'Petto',
+  'Close Grip Push Ups':'Tricipiti',
+  'Neutral Grip Lat Pulldown':'Schiena','Wide Grip Pull Ups':'Schiena',
+  'Hanging Knee Raise':'Addominali','Leg Raise':'Addominali','Russian Twist':'Addominali','Toes to Bar':'Addominali','L-Sit':'Addominali',
 };
+
+// Nomi esercizio dell'export Liftoff in italiano (iOS) → nome inglese usato da Phyzx.
+const IT_TO_EN = {
+  "abduzione dell'anca":'Hip Abduction',"adduzione dell'anca":'Hip Adduction','addominali':'Crunches',
+  'affondi con manubri':'Dumbbell Lunges','alzate frontali con manubri':'Dumbbell Front Raise',
+  'alzate laterali ai cavi':'Cable Lateral Raise','alzate laterali con manubri':'Dumbbell Lateral Raise',
+  'bayesian curl':'Bayesian Curl','calf raise con manubri':'Dumbbell Calf Raise','chest press':'Chest Press',
+  'croci a macchina':'Machine Fly',"croci ai cavi dall'alto":'High to Low Cable Fly','croci con manubri':'Dumbbell Fly',
+  'crunch declinato':'Decline Crunch','curl scott con bilanciere ez':'EZ Bar Preacher Curl','curl a martello':'Hammer Curl',
+  'curl a martello incrociato':'Cross Body Hammer Curl','curl alla panca scott':'Preacher Curl','curl con barra ez':'EZ Bar Curl',
+  'curl con manubri':'Dumbbell Curl','curl con manubri da seduto':'Seated Dumbbell Curl','curl per bicipiti ai cavi':'Cable Curl',
+  'curl su panca inclinata':'Incline Dumbbell Curl','dip':'Dips','estensioni delle gambe':'Leg Extension',
+  'estensioni overhead al cavo':'Cable Overhead Tricep Extension','estensioni per tricipiti con manubrio':'Tricep Extension',
+  'estensioni per tricipiti da seduto con manubrio':'Seated Dumbbell Tricep Extension','face pull':'Face Pull',
+  'french press':'EZ Bar Lying Tricep Extension','french press con barra ez':'EZ Bar Lying Tricep Extension','hack squat':'Hack Squat',
+  'iperestensioni lombari':'Back Extension','jm press':'JM Press','knee raise alla sbarra':'Hanging Knee Raise',
+  'knee raise alla sedia romana':"Captain's Chair Knee Raise",'l-sit':'L-Sit','lat pulldown':'Lat Pulldown',
+  'lat pulldown a presa neutra':'Neutral Grip Lat Pulldown','leg curl da seduto':'Seated Leg Curl','leg raise':'Leg Raise',
+  'leg raise alla sedia del capitano':"Captain's Chair Leg Raise",'panca inclinata con manubri':'Incline Dumbbell Bench Press',
+  'panca piana':'Bench Press','piegamenti pike':'Pike Push Ups','piegamenti a diamante':'Diamond Push Ups',
+  'piegamenti a presa stretta':'Close Grip Push Ups','piegamenti a terra':'Push Ups','piegamenti declinati':'Decline Push Ups',
+  'piegamenti inclinati':'Incline Push Ups','pressa per le spalle con manubri':'Seated Dumbbell Shoulder Press',
+  'pressa per le spalle con manubri da seduto':'Seated Dumbbell Shoulder Press','pushdown per tricipiti':'Tricep Pushdown',
+  'rematore a busto flesso':'Bent Over Row','rematore a macchina':'Machine Row','rematore con manubrio':'Dumbbell Row',
+  'rematore con petto in appoggio con manubri':'Chest Supported Dumbbell Row','rematore seduto al cavo':'Seated Cable Row',
+  'russian twist':'Russian Twist','scrollate con manubri':'Dumbbell Shrug','shoulder press a macchina':'Machine Shoulder Press',
+  'sit-up declinato':'Decline Sit-up','squat':'Squat','squat con manubri':'Dumbbell Squat','tirata alta con manubri':'Dumbbell Upright Row',
+  'toes to bar':'Toes to Bar','trazioni':'Pull Ups','trazioni a presa larga':'Wide Grip Pull Ups','trazioni a presa neutra':'Neutral Grip Pull Ups',
+  'trazioni supine':'Chin Ups','wrist curl con manubri':'Wrist Curl','wrist curl inverso con manubri':'Dumbbell Reverse Wrist Curl',
+};
+export function exerciseToEnglish(name) {
+  const k = String(name).trim().replace(/[\u2018\u2019`]/g, "'").toLowerCase();
+  return IT_TO_EN[k] || String(name).trim();
+}
 
 export const EXERCISE_NAME_IT = {
   'Bench Press': 'Panca piana',

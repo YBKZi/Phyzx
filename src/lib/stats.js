@@ -1,6 +1,6 @@
 // Analisi dei workout: tutto ciò che le schermate mostrano deriva da qui.
 // Riga grezza = [data 'YYYY-MM-DD', esercizio, gruppo, kg, reps]; kg = 0 → corpo libero.
-import { estimateOneRm, toTs, analyzeTrainingPeriods, LB_TO_KG, KG_TO_LB, guessGroup } from './core.js';
+import { estimateOneRm, toTs, analyzeTrainingPeriods, LB_TO_KG, KG_TO_LB, guessGroup, exerciseToEnglish } from './core.js';
 
 const DAY = 86400000;
 
@@ -24,18 +24,29 @@ export function normalizeRows(raw) {
 const num = v => parseFloat(String(v ?? '').trim().replace(',', '.'));
 const pick = (r, ...names) => { for (const n of names) if (r[n] !== undefined && String(r[n]).trim() !== '') return r[n]; return undefined; };
 export function liftoffRowsToRaw(rows) {
-  const out = [];
+  const sessions = new Map();                        // data+ora → righe: serve per scartare allenamenti salvati due volte
   for (const r of rows) {
-    const dateRaw = pick(r, 'date');
-    const exercise = pick(r, 'exercise name', 'exercise');
-    const reps = parseInt(String(pick(r, 'reps', 'rep') ?? '').trim(), 10);
-    let lb = num(pick(r, 'weight', 'weight (lb)', 'weight (lbs)'));
+    const dateRaw = pick(r, 'date', 'data');
+    const nameRaw = pick(r, 'exercise name', "nome dell'esercizio", 'exercise');
+    const reps = parseInt(String(pick(r, 'reps', 'ripetizioni', 'rep') ?? '').trim(), 10);
+    let lb = num(pick(r, 'weight', 'peso', 'weight (lb)', 'weight (lbs)'));
     if (isNaN(lb)) lb = 0;                           // esercizi a corpo libero: peso vuoto → 0
-    if (!dateRaw || !exercise || isNaN(reps)) continue;
-    out.push([String(dateRaw).trim().slice(0, 10), String(exercise).trim(), guessGroup(String(exercise).trim()), Math.round(lb * LB_TO_KG * 1000) / 1000, reps]);
+    if (!dateRaw || !nameRaw || isNaN(reps) || reps <= 0) continue;
+    const exercise = exerciseToEnglish(nameRaw);
+    const row = [String(dateRaw).trim().slice(0, 10), exercise, guessGroup(exercise), Math.round(lb * LB_TO_KG * 1000) / 1000, reps];
+    const sk = String(dateRaw).trim();
+    if (!sessions.has(sk)) sessions.set(sk, []);
+    sessions.get(sk).push(row);
+  }
+  const seen = new Set(), out = [];
+  for (const list of sessions.values()) {
+    const sig = list[0][0] + '#' + list.map(rowKeyLoose).sort().join(';');
+    if (seen.has(sig)) continue;                     // stesso giorno, stesso identico contenuto: duplicato
+    seen.add(sig); out.push(...list);
   }
   return out;
 }
+const rowKeyLoose = r => `${r[1]}|${r[3].toFixed(3)}|${r[4]}`;
 
 const rowKey = r => `${r[0]}|${r[1]}|${(r[3] || 0).toFixed(3)}|${r[4]}`;
 

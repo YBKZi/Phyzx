@@ -39,7 +39,7 @@ function loadRaw(id = 'main') {
 
 function parseCsv(file) {
   return new Promise((resolve, reject) => {
-    Papa.parse(file, { header: true, skipEmptyLines: true, transformHeader: h => String(h).replace(/^\uFEFF/, '').trim().toLowerCase(), complete: r => resolve({ data: r.data, cols: r.meta.fields || [] }), error: reject });
+    Papa.parse(file, { header: true, skipEmptyLines: true, transformHeader: h => String(h).replace(/^\uFEFF/, '').replace(/[\u2018\u2019`]/g, "'").trim().toLowerCase(), complete: r => resolve({ data: r.data, cols: r.meta.fields || [] }), error: reject });
   });
 }
 

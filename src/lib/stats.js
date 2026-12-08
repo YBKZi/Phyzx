@@ -21,15 +21,18 @@ export function normalizeRows(raw) {
 }
 
 // Import Liftoff: il peso nel CSV è sempre in libbre; nessun arrotondamento a 0,1 kg.
+const num = v => parseFloat(String(v ?? '').trim().replace(',', '.'));
+const pick = (r, ...names) => { for (const n of names) if (r[n] !== undefined && String(r[n]).trim() !== '') return r[n]; return undefined; };
 export function liftoffRowsToRaw(rows) {
   const out = [];
   for (const r of rows) {
-    const dateRaw = r['Date'];
-    const exercise = r['Exercise Name'];
-    const lb = parseFloat(r['Weight']);
-    const reps = parseInt(r['Reps'], 10);
-    if (!dateRaw || !exercise || isNaN(lb) || isNaN(reps)) continue;
-    out.push([String(dateRaw).slice(0, 10), exercise, guessGroup(exercise), Math.round(lb * LB_TO_KG * 1000) / 1000, reps]);
+    const dateRaw = pick(r, 'date');
+    const exercise = pick(r, 'exercise name', 'exercise');
+    const reps = parseInt(String(pick(r, 'reps', 'rep') ?? '').trim(), 10);
+    let lb = num(pick(r, 'weight', 'weight (lb)', 'weight (lbs)'));
+    if (isNaN(lb)) lb = 0;                           // esercizi a corpo libero: peso vuoto → 0
+    if (!dateRaw || !exercise || isNaN(reps)) continue;
+    out.push([String(dateRaw).trim().slice(0, 10), String(exercise).trim(), guessGroup(String(exercise).trim()), Math.round(lb * LB_TO_KG * 1000) / 1000, reps]);
   }
   return out;
 }

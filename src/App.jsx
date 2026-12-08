@@ -39,7 +39,7 @@ function loadRaw(id = 'main') {
 
 function parseCsv(file) {
   return new Promise((resolve, reject) => {
-    Papa.parse(file, { header: true, skipEmptyLines: true, complete: r => resolve(r.data), error: reject });
+    Papa.parse(file, { header: true, skipEmptyLines: true, transformHeader: h => String(h).replace(/^\uFEFF/, '').trim().toLowerCase(), complete: r => resolve({ data: r.data, cols: r.meta.fields || [] }), error: reject });
   });
 }
 
@@ -124,8 +124,9 @@ function Main({ syncKey, onInvalid }) {
   async function onFile(file) {
     setImporting(true); setMsg(null);
     try {
-      const rows = liftoffRowsToRaw(await parseCsv(file));
-      if (!rows.length) { setMsg({ ok: false, text: t('importNone') }); return; }
+      const parsed = await parseCsv(file);
+      const rows = liftoffRowsToRaw(parsed.data);
+      if (!rows.length) { setMsg({ ok: false, text: t('importNone') + (parsed.cols.length ? ` (${parsed.data.length} righe; colonne: ${parsed.cols.slice(0, 8).join(', ')})` : '') }); return; }
       const { merged, added, read: n } = replaceByDate(raw, rows);
       // da ora i dati di questo profilo sono quelli del file: gli altri dispositivi devono adottarli, non unirli ai vecchi
       const now = Date.now();

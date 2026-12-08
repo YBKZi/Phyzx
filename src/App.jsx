@@ -182,20 +182,30 @@ export default function App() {
   const [gate, setGate] = useState(() => {
     const urlKey = readKeyFromUrl();
     const stored = storedKey();
+    // stessa chiave già salvata su questo dispositivo: si apre subito, la verifica non blocca niente
+    if (urlKey && urlKey === stored) return { state: 'ok', key: stored };
     if (urlKey) return { state: 'checking', key: urlKey, prev: stored };
     if (stored) return { state: 'ok', key: stored };
     return { state: 'denied' };
   });
+  // verifica della chiave del link; se manca la rete riprova da sola ogni 4 secondi
   useEffect(() => {
-    if (gate.state !== 'checking') return;
-    (async () => {
+    if (gate.state !== 'checking' && gate.state !== 'offline') return;
+    let stop = false, timer = null;
+    const run = async () => {
       const v = await verifyKey(gate.key);
+      if (stop) return;
       if (v === 'ok') {
         if (gate.prev && gate.prev !== gate.key) resetLocal();   // altra chiave su questo browser: niente mescolanze
         storeKey(gate.key);
         setGate({ state: 'ok', key: gate.key });
-      } else setGate({ state: v === 'offline' ? 'offline' : 'denied' });
-    })();
+      } else if (v === 'offline') {
+        if (gate.state !== 'offline') setGate(g => ({ ...g, state: 'offline' }));
+        timer = setTimeout(run, 4000);
+      } else setGate({ state: 'denied' });
+    };
+    run();
+    return () => { stop = true; clearTimeout(timer); };
   }, []);
   useEffect(() => { document.title = gate.state === 'denied' ? '404 · Pagina non trovata' : 'Phyzx'; }, [gate.state]);
 

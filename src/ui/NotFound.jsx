@@ -17,7 +17,7 @@ export function Offline() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', background: '#000' }}>
       <div>
         <h1 style={{ margin: '0 0 6px', fontFamily: 'var(--display)', fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em' }}>Nessuna connessione</h1>
-        <p style={{ margin: 0, color: 'var(--text-3)', fontSize: 14, lineHeight: 1.45 }}>Riapri il link quando sei di nuovo online.</p>
+        <p style={{ margin: 0, color: 'var(--text-3)', fontSize: 14, lineHeight: 1.45 }}>Riprovo in automatico.</p>
       </div>
     </main>
   );

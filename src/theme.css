@@ -301,3 +301,26 @@ input[type="range"] { accent-color: var(--accent); }
 .chart-glow { user-select: none; -webkit-user-select: none; }
 .prime-txt b { color: var(--text); font-weight: 600; }
 .prime-need { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+/* Scheda esercizio unica: ultima performance + prime */
+.hero-ago { margin-top: 12px; font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.72); letter-spacing: -0.005em; }
+.hero-ago + .hero-num { margin-top: 4px; }
+.hero-num .hero-x { margin-left: 10px; font-size: 40px; letter-spacing: -0.04em; }
+.pp { margin-top: 14px; padding: 12px 13px 13px; border-radius: 18px; background: rgba(255,255,255,.10); box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset; display: grid; gap: 9px; }
+.pp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pp-k { font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.66); letter-spacing: -0.005em; }
+.pp-pct { font-family: var(--display); font-weight: 800; font-size: 13px; color: #fff; letter-spacing: -0.02em; }
+.pp-fire { display: inline-flex; align-items: center; gap: 5px; font-family: var(--display); font-weight: 800; font-size: 12.5px; color: #FFB877; }
+.pp-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.14); overflow: hidden; }
+.pp-bar i { display: block; height: 100%; border-radius: 99px; background: rgba(255,255,255,.92); }
+.pp.ok .pp-bar i { background: linear-gradient(90deg, #FF3D2E, #FF8A1F 55%, #FFC83A); box-shadow: 0 0 10px rgba(255,138,31,.8); }
+.pp-cols { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 2px; }
+.pp-col { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-col.mid { align-items: center; text-align: center; }
+.pp-col.end { align-items: flex-end; text-align: right; }
+.pp-v { font-family: var(--display); font-weight: 800; font-size: 17px; letter-spacing: -0.03em; line-height: 1.15; color: #fff; white-space: nowrap; }
+.pp-s { font-size: 11.5px; color: rgba(255,255,255,.58); white-space: nowrap; }
+.pp-card .pp { margin-top: 12px; background: #1C1C21; box-shadow: 0 0 0 1px rgba(255,255,255,.04) inset; }
+.pp-card .pp-k { color: var(--text-2); }
+.pp-card .pp-s { color: var(--text-2); }
+.pp-card .pp-bar { background: rgba(255,255,255,.08); }

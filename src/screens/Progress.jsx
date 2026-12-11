@@ -16,53 +16,66 @@ function pauseText(lang, n) {
   return it ? `${durLong(lang, n)} di pausa` : `${durLong(lang, n)} off`;
 }
 
-// Sotto la scheda dell'esercizio: quando è stato fatto l'ultimo record e con quale serie
-function RecordLine({ sum, unit, lang, t }) {
-  const b = sum.best;
-  const kgTxt = `${num(wv(b.topKg, unit), wv(b.topKg, unit) % 1 ? 1 : 0)} ${unitLabelFor(undefined, unit)}`;
+const FLAME = (
+  <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12.4 2.2c.3 2.6-.9 4.2-2.3 5.8C8.5 9.8 7 11.6 7 14.4A5 5 0 0 0 12 19.4a5 5 0 0 0 5-5c0-2-.9-3.5-1.9-4.6-.2 1-.7 1.8-1.5 2.3.5-3.2-.1-6.9-1.2-9.9z" fill="currentColor" /><path d="M12 21.8a7.2 7.2 0 0 1-7.2-7.2c0-3 1.7-5.1 3.3-6.9C9.6 6 10.6 4.8 10.6 3c.2 0 4.7 2.6 4.7 7.6 1.7-.7 2.2-2.6 2.2-2.6 1.6 1.8 2.9 4.2 2.9 6.6A7.2 7.2 0 0 1 12 21.8z" fill="currentColor" opacity=".35" /></svg>
+);
+
+// Prestazione = carico × ripetizioni (a corpo libero solo ripetizioni)
+const perfText = (x, name, unit, t) => (x.bw ? `${x.reps} ${t('reps')}` : `${wu(x.kg, unit, name)} × ${x.reps}`);
+
+// Record, stima di oggi e distanza dal prime in un unico pannello
+function PrimePanel({ est, name, unit, lang, t, color }) {
+  if (!est) return null;
+  const pct = Math.max(4, Math.min(100, Math.round(est.ratio * 100)));
+  const showNow = est.decay.expected != null;
   return (
-    <div className="rec-line">
-      <div className="rec-main">
-        <span className="rec-eyebrow">Ultimo record · {agoLong(lang, b.date)}</span>
-        <span className="rec-set">{b.bw ? `${b.topReps} ${t('reps')}` : `${kgTxt} × ${b.topReps}`}</span>
-        <span className="rec-date">{dateMedium(lang, b.date)}</span>
+    <div className={`pp ${est.prime ? 'ok' : ''}`}>
+      <div className="pp-top">
+        <span className="pp-k">Prime</span>
+        {est.prime ? <span className="pp-fire">{FLAME}Nel prime</span> : <span className="pp-pct">{Math.round(est.ratio * 100)}%</span>}
       </div>
-      {!b.bw && (
-        <div className="rec-est">
-          <span className="rec-eyebrow">1RM stimato</span>
-          <span className="rec-set">{num(wv(b.e1rm, unit), 1)} {unitLabelFor(undefined, unit)}</span>
+      <div className="pp-bar"><i style={{ width: `${pct}%`, background: est.prime ? undefined : color }} /></div>
+      <div className="pp-cols">
+        <div className="pp-col">
+          <span className="pp-k">Record</span>
+          <span className="pp-v">{perfText({ kg: est.best.topKg, reps: est.best.topReps, bw: est.best.bw }, name, unit, t)}</span>
+          <span className="pp-s">{dateMedium(lang, est.best.date)}</span>
         </div>
-      )}
+        {showNow && (
+          <div className="pp-col mid">
+            <span className="pp-k">Stima oggi</span>
+            <span className="pp-v">{perfText(est.perf, name, unit, t)}</span>
+            <span className="pp-s">fermo da {est.decay.idle} gg</span>
+          </div>
+        )}
+        {!est.prime && (
+          <div className="pp-col end">
+            <span className="pp-k">Al prime</span>
+            <span className="pp-v">~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-// Verso il prime: per ogni esercizio selezionato, stima di quando tornerai al tuo massimo
-function PrimeCard({ names, model, colorOf, exLang, lang, unit, decayScale }) {
-  const today = todayStr();
-  const rows = names.map(n => ({ n, est: primeEstimate(model.history[n], today, decayScale) })).filter(r => r.est);
-  const perfTxt = (x, n) => (x.bw ? `${x.reps} ${lang === 'en' ? 'reps' : 'rip.'}` : `${wu(x.kg, unit, n)} × ${x.reps}`);
-  if (!rows.length) return null;
+// Scheda dell'esercizio principale: ultima performance, variazioni, record e distanza dal prime
+function ExerciseHero({ name, sum, est, unit, lang, exLang, t, group }) {
+  const u = unitFor(name, unit);
+  const last = sum.last;
   return (
-    <Card>
-      <CardTitle icon="target" tone="#1FD17A">Verso il prime</CardTitle>
-      <div className="prime-list">
-        {rows.map(({ n, est }) => (
-          <div key={n} className={`prime-row ${est.prime ? 'ok' : ''}`}>
-            <div className="row between" style={{ gap: 10 }}>
-              <span className="prime-name"><span className="dot" style={{ background: colorOf(n) }} />{translateExercise(n, exLang)}</span>
-              {est.prime
-                ? <span className="prime-badge"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12.4 2.2c.3 2.6-.9 4.2-2.3 5.8C8.5 9.8 7 11.6 7 14.4A5 5 0 0 0 12 19.4a5 5 0 0 0 5-5c0-2-.9-3.5-1.9-4.6-.2 1-.7 1.8-1.5 2.3.5-3.2-.1-6.9-1.2-9.9z" fill="currentColor" /><path d="M12 21.8a7.2 7.2 0 0 1-7.2-7.2c0-3 1.7-5.1 3.3-6.9C9.600 6 10.600 4.800 10.600 3c.2 0 4.700 2.600 4.700 7.600 1.700-.7 2.200-2.600 2.200-2.600 1.600 1.800 2.900 4.200 2.900 6.600A7.200 7.200 0 0 1 12 21.800z" fill="currentColor" opacity=".35" /></svg>Nel prime</span>
-                : <span className="prime-pct">{Math.round(est.ratio * 100)}% del record</span>}
-            </div>
-            <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
-            <div className="prime-eta"><b>{perfTxt(est.perf, n)}</b><span>stima oggi</span></div>
-            {est.prime && <p className="prime-txt fire-txt">Sei al massimo su questo esercizio.</p>}
-            {!est.prime && <p className="prime-txt prime-need"><b>Prime da {perfTxt(est.need, n)}</b><span>~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</span></p>}
-          </div>
-        ))}
+    <div className="hero blue">
+      <div className="hero-grain" aria-hidden="true" />
+      <div className="row between"><span className="hero-eyebrow">{translateExercise(name, exLang)}</span><span className="hero-tag">{group}</span></div>
+      <div className="hero-ago">Ultima performance · {agoLong(lang, last.date)}</div>
+      <div className="hero-num">
+        {last.bw
+          ? <><CountUp to={last.topReps} /><small>{t('reps')}</small></>
+          : <><CountUp to={wv(last.topKg, u)} decimals={wv(last.topKg, u) % 1 ? 1 : 0} /><small>{unitLabelFor(name, unit)}</small><span className="hero-x">× {last.topReps}</span></>}
       </div>
-    </Card>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><DeltaPill v={sum.delta30} label="30 gg" /><DeltaPill v={sum.delta90} label="90 gg" /></div>
+      <PrimePanel est={est} name={name} unit={unit} lang={lang} t={t} color="rgba(255,255,255,.92)" />
+    </div>
   );
 }
 
@@ -305,23 +318,26 @@ function ProgressChart({ model, selected, lang, exLang, unit, range, bands, t, s
   );
 }
 
-function SummaryCard({ name, color, model, lang, exLang, unit, t }) {
+function SummaryCard({ name, color, model, lang, exLang, unit, t, decayScale }) {
   const sum = exerciseSummary(model.history[name]);
   if (!sum) return null;
   const spark = model.history[name].slice(-14).map(s => s.e1rm);
-  const val = e => (sum.bw ? `${Math.round(e.e1rm)} ${t('reps')}` : wu(e.e1rm, unit, name));
+  const last = sum.last;
+  const lastTxt = perfText({ kg: last.topKg, reps: last.topReps, bw: last.bw }, name, unit, t);
   return (
     <Card>
       <div className="row between" style={{ marginBottom: 10 }}>
         <span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: color }} /><span className="ex-name">{translateExercise(name, exLang)}</span></span>
         <span className="label">{translateGroup(model.groupOf[name], lang)}</span>
       </div>
-      <div className="grid2" style={{ gap: 8 }}>
-        <Stat value={val(sum.last)} label={t('current')} />
-        <Stat value={val(sum.best)} label={t('best')} sub={dateShort(lang, sum.best.date)} />
-        <Stat value={<Delta v={sum.delta30} digits={1} />} label={t('change30')} />
-        <Stat value={<Delta v={sum.delta90} digits={1} />} label={t('change90')} />
+      <div style={{ display: 'grid', gap: 8 }}>
+        <Stat value={lastTxt} label="Ultima performance" sub={agoLong(lang, last.date)} />
+        <div className="grid2" style={{ gap: 8 }}>
+          <Stat value={<Delta v={sum.delta30} digits={1} />} label={t('change30')} />
+          <Stat value={<Delta v={sum.delta90} digits={1} />} label={t('change90')} />
+        </div>
       </div>
+      <div className="pp-card"><PrimePanel est={primeEstimate(model.history[name], todayStr(), decayScale)} name={name} unit={unit} lang={lang} t={t} color={color} /></div>
       <div style={{ marginTop: 12 }}><Sparkline values={spark} color={color} height={38} area={false} /></div>
       <div className="row between muted mono" style={{ fontSize: 11, marginTop: 8 }}>
         <span>{sum.sessions} {t('sessions').toLowerCase()}</span><span>{num(sum.perWeek, 1)} {t('perWeek')}</span>
@@ -511,14 +527,8 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
       )}
 
       {primary && heroSum && (
-        <Hero tone="blue" eyebrow={translateExercise(primary, exLang)} tag={`${translateGroup(model.groupOf[primary], lang)} · 1RM stimato`}
-          value={heroSum.bw ? <CountUp to={Math.round(heroSum.last.e1rm)} /> : <CountUp to={wv(heroSum.last.e1rm, heroU)} decimals={1} />} unit={heroSum.bw ? t('reps') : heroU}
-          pills={<><DeltaPill v={heroSum.delta30} label="30 gg" /><DeltaPill v={heroSum.delta90} label="90 gg" /></>}
-          foot={<RecordLine sum={heroSum} unit={heroU} lang={lang} t={t} />}>
-        </Hero>
+        <ExerciseHero name={primary} sum={heroSum} est={primeEstimate(model.history[primary], todayStr(), decayScale)} unit={unit} lang={lang} exLang={exLang} t={t} group={translateGroup(model.groupOf[primary], lang)} />
       )}
-
-      {selected.length > 0 && <PrimeCard names={selected} model={model} colorOf={colorOf} exLang={exLang} lang={lang} unit={unit} decayScale={decayScale} />}
 
       {selected.length > 0 && (
         <Card>
@@ -537,7 +547,7 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
         </Card>
       )}
 
-      {selected.slice(1).map(n => <SummaryCard key={n} name={n} color={colorOf(n)} model={model} lang={lang} exLang={exLang} unit={unit} t={t} />)}
+      {selected.slice(1).map(n => <SummaryCard key={n} name={n} color={colorOf(n)} model={model} lang={lang} exLang={exLang} unit={unit} t={t} decayScale={decayScale} />)}
 
       {primary && (
         <Card>

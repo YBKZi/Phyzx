@@ -258,11 +258,15 @@ export function exerciseSummary(hist, today = todayStr()) {
 }
 
 // ── Verso il prime ───────────────────────────────────────────────────────────
-// Recuperare un prime già avuto è più veloce che raggiungerlo la prima volta. Quindi:
-//  1) se in passato hai già ripreso un tuo picco dopo un calo, partendo dal livello di oggi,
-//     la stima usa quei recuperi reali (mediana degli ultimi 3);
-//  2) altrimenti prende il tempo della prima salita al record e lo accorcia in base a quanto
-//     tempo fa hai avuto il prime (da ~45% del tempo se è recente, fino al 100% dopo 2 anni).
+// "Nel prime" = prestazione entro una ripetizione dal record (≈3,5% di 1RM stimato; a corpo libero 10% delle reps,
+// minimo 1). 135×8 di record e 135×7 oggi è prime, non "mancano 4 sedute".
+// Se sei sotto, la stima conta le sedute che servono per rientrare nella fascia del prime (non per battere il record):
+//  1) precedenti reali: ogni volta che in passato partivi da una prestazione equivalente a quella di oggi e sei
+//     rientrato nella fascia, si contano le sedute impiegate (mediana delle ultime 3);
+//  2) senza precedenti: dal tuo ritmo medio di progressione per seduta e dalla distanza che resta.
+
+const PRIME_TOL = 0.035;         // frazione di 1RM stimato (≈ una ripetizione)
+const LEVEL_TOL = 0.035;         // tolleranza per dire che due prestazioni sono "lo stesso livello"
 
 // Giorni "di allenamento" tra due sedute: ogni pausa più lunga di 3 settimane conta come 21 giorni,
 // così un periodo di stop non gonfia il tempo che serve per risalire.
@@ -273,46 +277,49 @@ function activeDays(hist, i, j) {
   return Math.max(1, d);
 }
 
-// Tra le sedute della risalita [i0, i1) sceglie quella più vicina al livello di oggi
-// (a parità la prima): se in passato hai fatto proprio la stessa prestazione, è quella.
-function closestIdx(hist, i0, i1, target) {
-  let c = i0;
-  for (let k = i0 + 1; k < i1; k++) if (Math.abs(hist[k].e1rm - target) < Math.abs(hist[c].e1rm - target) - 1e-9) c = k;
+const median = a => { const v = [...a].sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+
+const tolOf = (ref, bw) => (bw ? Math.max(1, Math.round(ref * 0.1)) : ref * PRIME_TOL);
+const levelTolOf = (ref, bw) => (bw ? Math.max(1, Math.round(ref * 0.1)) : ref * LEVEL_TOL);
+const samePerf = (a, b) => (a.bw ? a.topReps === b.topReps : a.topReps === b.topReps && Math.abs(a.topKg - b.topKg) <= Math.max(0.6, a.topKg * 0.012));
+
+// Fra le sedute candidate sceglie la stessa prestazione di oggi (stessi kg e reps), altrimenti la più vicina per 1RM;
+// a parità la più lontana nel tempo (è da lì che è partita la risalita).
+function pickLevel(hist, cand, last) {
+  let c = -1, score = Infinity;
+  for (const k of cand) {
+    const d = samePerf(last, hist[k]) ? -1 : Math.abs(hist[k].e1rm - last.e1rm);
+    if (d < score - 1e-9) { score = d; c = k; }
+  }
   return c;
 }
 
-const median = a => { const v = [...a].sort((x, y) => x - y), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
-
-// Un recupero: calo di almeno 8% da un picco P (≥ minPeak), poi ritorno a ≥ P (−2%). Misura il tratto che parte
-// dall'ultima risalita al livello `tgt` (quello di oggi) fino al ritorno al picco.
-function reattainments(hist, tgt, bw, minPeak) {
-  const tol = bw ? 0 : 0.02;
-  const out = [];
-  let peak = hist[0].e1rm, fall = -1;
+// Ritmo tipico: aumento relativo mediano tra due sedute consecutive quando si sale
+function typicalStep(hist) {
+  const up = [];
   for (let i = 1; i < hist.length; i++) {
-    const e = hist[i].e1rm;
-    if (e >= peak * (1 - tol)) {
-      if (fall >= 0) { if (peak >= minPeak) { const ep = recovery(hist, fall, i, tgt, bw); if (ep) out.push(ep); } fall = -1; }
-      if (e > peak) peak = e;
-    } else if (fall < 0 && e < peak * 0.92) fall = i;
+    const a = hist[i - 1], b = hist[i];
+    if (a.bw === b.bw && a.e1rm > 0 && b.e1rm > a.e1rm) up.push((b.e1rm - a.e1rm) / a.e1rm);
   }
-  return out;
+  return up.length >= 3 ? Math.min(0.06, Math.max(0.01, median(up))) : 0.02;
 }
 
-function recovery(hist, f, q, tgt, bw) {
-  let am = f;
-  for (let j = f; j < q; j++) if (hist[j].e1rm < hist[am].e1rm) am = j;
-  if (hist[am].e1rm > tgt) return null; // il calo non è mai arrivato al livello di oggi
-  const level = tgt - (bw ? Math.max(1, Math.round(tgt * 0.05)) : tgt * 0.05);
-  const floor = tgt - (bw ? Math.max(3, Math.round(tgt * 0.12)) : tgt * 0.1);
-  let li = -1, below = true;
-  for (let j = am; j < q; j++) {
-    const e = hist[j].e1rm;
-    if (below && e >= level) { li = j; below = false; } else if (e < floor) { below = true; li = -1; }
+// Rientri nella fascia del prime: seduta j sopra soglia dopo una o più sotto; la seduta di partenza è quella,
+// tra le precedenti consecutive sotto soglia (e non troppo in basso), che somiglia di più alla prestazione di oggi.
+function entries(hist, target, last) {
+  const out = [];
+  const lt = levelTolOf(last.e1rm, last.bw);
+  const floor = last.e1rm - lt * 3;
+  for (let j = 1; j < hist.length - 1; j++) {
+    if (hist[j].e1rm < target || hist[j - 1].e1rm >= target) continue;
+    const cand = [];
+    for (let k = j - 1; k >= 0 && hist[k].e1rm < target && hist[k].e1rm >= floor; k--) cand.push(k);
+    cand.reverse();
+    const i = pickLevel(hist, cand, last);
+    if (i < 0 || Math.abs(hist[i].e1rm - last.e1rm) > lt + 1e-9) continue; // la risalita è partita da un livello diverso
+    out.push({ i, j, from: hist[i], sessions: j - i, days: activeDays(hist, i, j), exact: samePerf(last, hist[i]) });
   }
-  if (li < 0) return null; // la risalita è arrivata con un salto, senza passare dal livello di oggi
-  li = closestIdx(hist, li, q, tgt);
-  return { from: hist[li], to: hist[q], days: activeDays(hist, li, q), sessions: q - li };
+  return out;
 }
 
 export function primeEstimate(hist, today = todayStr()) {
@@ -322,42 +329,27 @@ export function primeEstimate(hist, today = todayStr()) {
   hist.forEach((s, i) => { if (s.e1rm > hist[bi].e1rm) bi = i; });
   const best = hist[bi];
   if (!(best.e1rm > 0)) return null;
-  const tol = last.bw ? 0 : 0.02;
   const ratio = last.e1rm / best.e1rm;
-  if (bi === hist.length - 1 || last.e1rm >= best.e1rm * (1 - tol)) return { prime: true, last, best, ratio: Math.min(1, ratio) };
+  const target = best.e1rm - tolOf(best.e1rm, last.bw);
+  if (bi === hist.length - 1 || last.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio) };
 
-  // salita originale al record, dall'ultima volta che si era a questo livello prima di raggiungerlo
-  const band = last.bw ? Math.max(1, Math.round(last.e1rm * 0.05)) : last.e1rm * 0.05;
-  const level = last.e1rm - band;
-  const floor = last.bw ? last.e1rm - Math.max(3, Math.round(last.e1rm * 0.12)) : last.e1rm * 0.9;
-  let li = -1, below = true;
-  for (let i = 0; i < bi; i++) {
-    const e = hist[i].e1rm;
-    if (below && e >= level) { li = i; below = false; } else if (e < floor) { below = true; li = -1; }
-  }
-  if (li >= 0) li = closestIdx(hist, li, bi, last.e1rm);
-  const first = li >= 0 ? hist[li] : null;
-  const firstDays = li >= 0 ? activeDays(hist, li, bi) : 0, firstSessions = li >= 0 ? bi - li : 0;
-  // la sessione d'origine conta come punto di riferimento solo se il livello coincide (±2%)
-  const exact = first && Math.abs(first.e1rm - last.e1rm) <= last.e1rm * (last.bw ? 0 : 0.02);
-
-  // 1) recuperi reali già avvenuti partendo da questo livello (solo di un prime paragonabile al record, ≥95%)
-  const eps = reattainments(hist, last.e1rm, last.bw, best.e1rm * 0.95).slice(-3);
-  if (eps.length || exact) {
-    const all = exact ? [{ from: first, days: firstDays, sessions: firstSessions }, ...eps] : eps;
-    const days = Math.max(1, Math.round(median(all.map(e => e.days))));
-    const sessions = Math.max(1, Math.round(median(all.map(e => e.sessions))));
-    // punto segnato nel grafico: la salita originale se il livello coincide, altrimenti l'ultimo recupero
-    const from = exact ? first : eps[eps.length - 1].from;
-    return { prime: false, kind: 'reattain', last, best, ratio, n: all.length, from, days, sessions, origin: !!exact };
+  // 1) precedenti reali
+  const eps = entries(hist, target, last).slice(-3);
+  if (eps.length) {
+    const days = Math.max(1, Math.round(median(eps.map(e => e.days))));
+    const sessions = Math.max(1, Math.round(median(eps.map(e => e.sessions))));
+    const ref = eps[eps.length - 1];
+    return { prime: false, kind: 'reattain', last, best, ratio, n: eps.length, from: ref.from, days, sessions, exact: ref.exact };
   }
 
-  // 2) prima salita al record, accorciata perché il prime è già stato avuto
-  if (!first) return { prime: false, last, best, ratio, noPrecedent: true };
-  const age = Math.max(0, daysBetween(best.date, today));
-  const factor = 0.45 + 0.55 * Math.min(1, age / 730);
-  const days = Math.max(1, Math.round(firstDays * factor)), sessions = Math.max(1, Math.round(firstSessions * factor));
-  return { prime: false, kind: 'model', last, best, ratio, from: first, days, sessions, firstDays, firstSessions, factor, age };
+  // 2) ritmo medio di progressione
+  const step = typicalStep(hist);
+  const gap = (target - last.e1rm) / (last.bw ? 1 : last.e1rm);          // reps (corpo libero) o frazione di 1RM
+  const stepAbs = last.bw ? Math.max(1, Math.round(last.e1rm * step)) : step;
+  const sessions = Math.max(1, Math.min(12, Math.ceil(gap / stepAbs)));
+  const gaps = []; for (let i = 1; i < hist.length; i++) gaps.push(Math.min(GAP_CAP, daysBetween(hist[i - 1].date, hist[i].date)));
+  const days = Math.max(1, Math.round(sessions * median(gaps)));
+  return { prime: false, kind: 'model', last, best, ratio, from: null, days, sessions, step };
 }
 
 export const trainingPeriods = raw => analyzeTrainingPeriods(raw);

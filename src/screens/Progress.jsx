@@ -55,22 +55,18 @@ function PrimeCard({ names, model, colorOf, exLang, lang }) {
                 : <span className="prime-pct">{Math.round(est.ratio * 100)}% del record</span>}
             </div>
             <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
-            {est.prime && <p className="prime-txt fire-txt">Sei al massimo su questo esercizio.</p>}
-            {!est.prime && est.noPrecedent && <p className="prime-txt">Questo livello non l'hai mai toccato prima del record, quindi non ho un precedente su cui stimare i tempi.</p>}
-            {!est.prime && est.from && (
+            {est.prime && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
+            {!est.prime && (
               <>
                 <div className="prime-eta"><b>~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</b><span>per tornare al prime</span></div>
                 {est.kind === 'reattain' ? (
                   <p className="prime-txt">
                     {est.n === 1
-                      ? <>Il prime l'hai già ripreso una volta partendo da qui: dal {dateMedium(lang, est.from.date)} ci hai messo {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</>
-                      : <>Le ultime {est.n} volte che hai ripreso il prime partendo da qui ci hai messo in genere {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'} (tra queste, quella dal {dateMedium(lang, est.from.date)}).</>}
+                      ? <>Partendo da una prestazione come questa ({est.exact ? 'identica, ' : ''}dal {dateMedium(lang, est.from.date)}) sei rientrato nel prime in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</>
+                      : <>Le ultime {est.n} volte che sei partito da una prestazione come questa sei rientrato nel prime in genere in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'} (tra queste, quella dal {dateMedium(lang, est.from.date)}).</>}
                   </p>
                 ) : (
-                  <p className="prime-txt">
-                    La prima volta, da questo livello al record ci hai messo {est.firstSessions} {est.firstSessions === 1 ? 'seduta' : 'sedute'} (dal {dateMedium(lang, est.from.date)}).
-                    Ora il prime l'hai già avuto, {agoLong(lang, est.best.date)}, quindi conto circa il {Math.round(est.factor * 100)}% di quelle.
-                  </p>
+                  <p className="prime-txt">Non hai un precedente da questo livello: stimo dal tuo ritmo medio di progressione ({Math.round(est.step * 1000) / 10}% a seduta).</p>
                 )}
               </>
             )}

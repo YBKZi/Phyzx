@@ -94,6 +94,24 @@ function Main({ syncKey, onInvalid }) {
     return () => { document.removeEventListener('visibilitychange', vis); setSyncListener(null); };
   }, []);
 
+  // File arrivato dal menu "Condividi" di Android (Liftoff → Phyzx): si importa dopo la prima sincronizzazione
+  const sharedRef = useRef(new URLSearchParams(window.location.search).get('shared'));
+  useEffect(() => { if (sharedRef.current !== null) { try { history.replaceState(null, '', window.location.pathname + window.location.hash); } catch (e) { /* noop */ } } }, []);
+  useEffect(() => {
+    if (sharedRef.current === null || syncState === 'syncing') return;
+    const flag = sharedRef.current; sharedRef.current = null;
+    (async () => {
+      try {
+        const cache = await caches.open('phyzx-share');
+        const res = flag === '1' ? await cache.match('/__phyzx_shared__') : null;
+        if (!res) { setMsg({ ok: false, text: 'Nessun file ricevuto.' }); return; }
+        const text = await res.text();
+        await cache.delete('/__phyzx_shared__');
+        await onFile(new File([text], 'liftoff.csv', { type: 'text/csv' }), true);
+      } catch (e) { setMsg({ ok: false, text: t('importError') }); }
+    })();
+  }, [syncState]);
+
   const switchTo = (id, list = profiles) => {
     saveActive(id); setActiveId(id); setRaw(loadRaw(id)); setTab('progress'); setMsg(null);
     try { window.scrollTo(0, 0); } catch (e) { /* noop */ }
@@ -121,7 +139,7 @@ function Main({ syncKey, onInvalid }) {
     touch();
   };
 
-  async function onFile(file) {
+  async function onFile(file, shared = false) {
     setImporting(true); setMsg(null);
     try {
       const parsed = await parseCsv(file);
@@ -135,7 +153,7 @@ function Main({ syncKey, onInvalid }) {
       write(keyFor(WORKOUT_DATA_KEY, activeId), JSON.stringify(merged));
       write(MIGRATION_KEY, '1');
       setRaw(merged);
-      setMsg({ ok: true, text: t('imported')(added, n) });
+      setMsg({ ok: true, text: t('imported')(added, n) + (shared && profile ? ` (${profile.name})` : '') });
       touch();
       if (added > 0) setTimeout(() => notifyOthers(profile.name, added), 2500);   // dopo la sincronizzazione, così chi apre trova già i dati
     } catch (e) {

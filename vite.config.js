@@ -18,6 +18,17 @@ export default defineConfig({
         background_color: '#000000',
         theme_color: '#000000',
         orientation: 'portrait',
+        // "Condividi" di Android → Phyzx: l'export CSV di Liftoff si importa dal menu di condivisione
+        share_target: {
+          action: 'share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            title: 'title',
+            text: 'text',
+            files: [{ name: 'file', accept: ['text/csv', 'text/comma-separated-values', 'application/csv', 'application/vnd.ms-excel', 'text/plain', 'application/octet-stream', '.csv'] }]
+          }
+        },
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }

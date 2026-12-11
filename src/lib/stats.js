@@ -266,7 +266,8 @@ export function exerciseSummary(hist, today = todayStr()) {
 //  2) senza precedenti: dal tuo ritmo medio di progressione per seduta e dalla distanza che resta.
 
 const PRIME_TOL = 0.035;         // frazione di 1RM stimato (≈ una ripetizione)
-const LEVEL_TOL = 0.035;         // tolleranza per dire che due prestazioni sono "lo stesso livello"
+const LEVEL_TOL = 0.035;
+const HALF_REP = 0.013;          // mezza ripetizione ≈ 1,3% di 1RM stimato         // tolleranza per dire che due prestazioni sono "lo stesso livello"
 
 // Giorni "di allenamento" tra due sedute: ogni pausa più lunga di 3 settimane conta come 21 giorni,
 // così un periodo di stop non gonfia il tempo che serve per risalire.
@@ -370,8 +371,8 @@ function layoffs(hist, idle) {
     runBest = Math.max(runBest, pre.e1rm);
     const gap = daysBetween(pre.date, hist[g].date);
     if (gap < Math.max(12, idle * 0.5) || gap > idle * 2) continue;
-    if (pre.e1rm < runBest - tolOf(runBest, pre.bw)) continue;     // prima della pausa non eri nel prime
-    const need = pre.e1rm - tolOf(pre.e1rm, pre.bw);
+    if (pre.e1rm < runBest - 1e-9) continue;                       // prima della pausa non eri al record
+    const need = pre.bw ? pre.e1rm - 1e-9 : pre.e1rm * (1 - HALF_REP);   // stessa prestazione, a meno dell'arrotondamento
     let m = -1;
     for (let k = g; k < hist.length && k < g + 12; k++) if (hist[k].e1rm >= need) { m = k; break; }
     if (m < 0) { if (hist.length - g >= 12) out.push({ sessions: 12, days: activeDays(hist, g, g + 11) }); continue; }
@@ -391,37 +392,37 @@ export function primeEstimate(hist, today = todayStr(), decayScale = 1) {
   const loss = decayLoss(idle, decayScale);
   const eff = loss > 0 ? decayed(last, last.e1rm * (1 - loss)) : last;   // livello atteso se ti alleni oggi
   const ratio = eff.e1rm / best.e1rm, ratioLast = last.e1rm / best.e1rm;
-  const target = best.e1rm - tolOf(best.e1rm, last.bw);
+  const band = best.e1rm - tolOf(best.e1rm, last.bw);                   // "quasi al record" (≈ una ripetizione)
   const decay = { idle, loss, expected: loss > 0 ? { kg: eff.topKg, reps: eff.topReps, bw: last.bw } : null };
-  // prestazione attesa oggi (carico × ripetizioni) e minima per rientrare nel prime allo stesso carico
+  // prestazione attesa oggi (carico × ripetizioni) e prestazione da raggiungere: quella del record
   const perf = { kg: eff.topKg, reps: eff.topReps, bw: last.bw };
-  // il "prime da" usa il carico del record e non supera mai le ripetizioni che hai già fatto lì
-  const needReps = best.bw ? Math.max(1, Math.min(best.topReps, Math.ceil(target - 1e-9)))
-    : best.topKg > 0 ? Math.max(1, Math.min(best.topReps, Math.ceil((target / best.topKg - 1) * 30 - 1e-9))) : best.topReps;
-  const need = { kg: best.topKg, reps: needReps, bw: best.bw };
-  if (eff.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio), ratioLast: Math.min(1, ratioLast), decay, perf, need };
-  const base = { prime: false, last, best, ratio, ratioLast, decay, perf, need };
+  const need = { kg: best.topKg, reps: best.topReps, bw: best.bw };
+  // Prime = hai dimostrato in palestra una prestazione ≥ al record, e il calo da pausa non te la toglie ancora
+  const wasRecord = last.e1rm >= best.e1rm - 1e-9;
+  if (wasRecord && eff.topKg === last.topKg && eff.topReps >= last.topReps) return { prime: true, last, best, ratio: Math.min(1, ratio), ratioLast: Math.min(1, ratioLast), decay, perf, need };
+  const near = eff.e1rm >= band - 1e-9;
+  const base = { prime: false, near, last, best, ratio, ratioLast, decay, perf, need };
 
   // 0) il prime c'era, l'ha tolto la pausa: guarda come sei rientrato dalle pause simili
-  if (last.e1rm >= target - 1e-9) {
+  if (wasRecord) {
     const lo = layoffs(hist, idle);
     if (lo.length) return { ...base, kind: 'layoff', n: lo.length, from: null,
       sessions: Math.max(1, Math.round(median(lo.map(x => x.sessions)))), days: Math.max(1, Math.round(median(lo.map(x => x.days)))) };
   }
 
-  // 1) precedenti reali dal livello atteso oggi
-  const eps = entries(hist, target, eff).slice(-3);
+  // 1) precedenti reali dal livello atteso oggi (rientro nella fascia del record, +1 seduta per arrivare al record)
+  const eps = near ? [] : entries(hist, band, eff).slice(-3);
   if (eps.length) {
     const ref = eps[eps.length - 1];
     return { ...base, kind: 'reattain', n: eps.length, from: ref.from, exact: ref.exact,
-      days: Math.max(1, Math.round(median(eps.map(e => e.days)))), sessions: Math.max(1, Math.round(median(eps.map(e => e.sessions)))) };
+      days: Math.max(1, Math.round(median(eps.map(e => e.days)))), sessions: Math.max(1, Math.round(median(eps.map(e => e.sessions)))) + 1 };
   }
 
   // 2) ritmo medio di progressione; la parte persa per la pausa si recupera più in fretta (memoria muscolare)
   const step = typicalStep(hist);
   const rel = x => (last.bw ? x : x / last.e1rm);
   const stepAbs = last.bw ? Math.max(1, Math.round(last.e1rm * step)) : step;
-  const gapAbs = target - eff.e1rm;
+  const gapAbs = best.e1rm - eff.e1rm;
   const gapDec = Math.min(gapAbs, Math.max(0, last.e1rm - eff.e1rm));
   const sessions = Math.max(1, Math.min(12, Math.ceil(rel(gapDec) / (stepAbs * 2.5) + rel(gapAbs - gapDec) / stepAbs)));
   const gaps = []; for (let i = 1; i < hist.length; i++) gaps.push(Math.min(GAP_CAP, daysBetween(hist[i - 1].date, hist[i].date)));

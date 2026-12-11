@@ -57,8 +57,9 @@ function PrimeCard({ names, model, colorOf, exLang, lang, unit, decayScale }) {
             </div>
             <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
             <div className="prime-eta"><b>{perfTxt(est.perf, n)}</b><span>stima oggi</span></div>
-            {est.prime && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
-            {!est.prime && <p className="prime-txt">Record {perfTxt({ kg: est.best.topKg, reps: est.best.topReps, bw: est.best.bw }, n)} · <b>prime da {perfTxt(est.need, n)}</b> · ~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</p>}
+            {est.prime && <p className="prime-txt fire-txt">Sei al massimo su questo esercizio.</p>}
+            {!est.prime && est.near && <p className="prime-txt">Sei a meno di una ripetizione dal tuo record.</p>}
+            {!est.prime && <p className="prime-txt"><b>Prime da {perfTxt(est.need, n)}</b> · ~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</p>}
           </div>
         ))}
       </div>

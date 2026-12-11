@@ -57,27 +57,8 @@ function PrimeCard({ names, model, colorOf, exLang, lang, unit, decayScale }) {
             </div>
             <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
             <div className="prime-eta"><b>{perfTxt(est.perf, n)}</b><span>stima oggi</span></div>
-            {est.decay.expected && (
-              <p className="prime-txt">Fermo da {est.decay.idle} giorni: −{Math.round(est.decay.loss * 1000) / 10}% rispetto all'ultima ({perfTxt({ kg: est.last.topKg, reps: est.last.topReps, bw: est.last.bw }, n)}).</p>
-            )}
-            {est.prime && !est.decay.expected && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
-            {est.prime && est.decay.expected && <p className="prime-txt fire-txt">Anche col calo resti nel prime.</p>}
-            {!est.prime && (
-              <>
-                <p className="prime-txt"><b>Prime da {perfTxt(est.need, n)}</b> · ~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</p>
-                {est.kind === 'layoff' ? (
-                  <p className="prime-txt">Dopo {est.n === 1 ? 'una pausa simile' : `${est.n} pause simili`} sei rientrato nel prime in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</p>
-                ) : est.kind === 'reattain' ? (
-                  <p className="prime-txt">
-                    {est.n === 1
-                      ? <>Partendo da una prestazione come questa ({est.exact ? 'identica, ' : ''}dal {dateMedium(lang, est.from.date)}) sei rientrato nel prime in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</>
-                      : <>Le ultime {est.n} volte che sei partito da una prestazione come questa sei rientrato nel prime in genere in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'} (tra queste, quella dal {dateMedium(lang, est.from.date)}).</>}
-                  </p>
-                ) : (
-                  <p className="prime-txt">Non hai un precedente da questo livello: stimo dal tuo ritmo medio di progressione ({Math.round(est.step * 1000) / 10}% a seduta).</p>
-                )}
-              </>
-            )}
+            {est.prime && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
+            {!est.prime && <p className="prime-txt"><b>Prime da {perfTxt(est.need, n)}</b> · ~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</p>}
           </div>
         ))}
       </div>

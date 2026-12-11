@@ -204,7 +204,6 @@ export default function Analysis({ model, unit, onFile, importing, msg, profile,
           <Donut size={116} thickness={13} segments={a.groups.filter(g => g.sets90 > 0).map(g => ({ value: g.sets90, color: gColor(g.group) }))}>
             <div><div className="mono" style={{ fontSize: 20 }}>{total90}</div><div className="label" style={{ fontSize: 11 }}>serie</div></div>
           </Donut>
-          <div className="muted" style={{ fontSize: 12.5 }}>La barra mostra la quota negli ultimi 90 giorni, il segno bianco la tua quota storica.</div>
         </div>
         <div style={{ display: 'grid', gap: 13 }}>
           {a.groups.map(g => (
@@ -224,7 +223,7 @@ export default function Analysis({ model, unit, onFile, importing, msg, profile,
           <span><i className="dot" style={{ background: '#FFC439' }} />Trazione {b.pull}</span>
           <span><i className="dot" style={{ background: '#1FD17A' }} />Gambe {b.legs}</span>
         </div>
-        {b.ratio != null && <div className="sub" style={{ marginTop: 10 }}>Rapporto spinta/trazione {num(b.ratio, 2)}: {b.ratio > 1.25 ? 'più spinta che trazione.' : b.ratio < 0.8 ? 'più trazione che spinta.' : 'bilanciato.'}</div>}
+        {b.ratio != null && <div className="sub" style={{ marginTop: 10 }}>Spinta / trazione {num(b.ratio, 2)}</div>}
       </Card>
 
       <Card>

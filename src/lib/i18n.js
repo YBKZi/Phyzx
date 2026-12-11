@@ -126,7 +126,7 @@ export const pct = (v, digits = 1) => (v == null ? '–' : `${v > 0 ? '+' : ''}$
 
 // peso in kg interni → stringa con unità scelta
 export const w = (kg, unit, name) => fmtWeight(kg, unitFor(name, unit));
-export const wu = (kg, unit, name) => { const u = unitFor(name, unit); return `${fmtWeight(kg, u)}${weightUnitLabel(u)}`; };
+export const wu = (kg, unit, name) => { const u = unitFor(name, unit); return `${fmtWeight(kg, u)}\u00A0${weightUnitLabel(u)}`; };
 export const wv = (kg, unit, name) => Math.round(convertWeight(kg, unitFor(name, unit)) * 10) / 10;
 export const unitLabelFor = (name, unit) => weightUnitLabel(unitFor(name, unit));
 

@@ -15,7 +15,7 @@ function WeeklyBars({ weeks, lang, t }) {
     <div>
       <div style={{ position: 'relative', height: 110, display: 'flex', alignItems: 'flex-end', gap: 6 }}>
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: `${(avg / max) * 100}%`, borderTop: '1px dashed rgba(255,255,255,0.22)' }}>
-          <span className="mono" style={{ position: 'absolute', right: 0, top: -15, fontSize: 9.5, color: 'var(--text-2)' }}>{num(avg, 1)}</span>
+          <span className="mono" style={{ position: 'absolute', left: 0, top: -15, fontSize: 9.5, color: 'var(--text-2)' }}>{num(avg, 1)}</span>
         </div>
         {weeks.map((w, i) => {
           const last = i === weeks.length - 1;
@@ -180,7 +180,7 @@ export default function Recent({ model, lang, exLang, unit, onFile, importing, m
         <Balance model={model} lang={lang} t={t} today={today} />
       </Card>
 
-      <div className="row between" style={{ marginTop: 6 }}><Label>{t('timeline')}</Label><span className="label" style={{ fontSize: 9 }}>{t('tapToOpen')}</span></div>
+      <div className="row between" style={{ marginTop: 6 }}><Label>{t('timeline')}</Label></div>
       {model.workouts.slice(0, 14).map(wk => (
         <WorkoutRow key={wk.date} wk={wk} lang={lang} exLang={exLang} unit={unit} t={t} open={open === wk.date} onToggle={() => setOpen(open === wk.date ? null : wk.date)} />
       ))}

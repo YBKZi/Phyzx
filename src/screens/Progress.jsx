@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ComposedChart, Area, Customized, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceArea } from 'recharts';
 import { translateExercise, translateGroup, GROUP_COLOR, unitFor } from '../lib/core.js';
-import { exerciseSummary, primeEstimate, trainingPeriods, todayStr, addDays, daysBetween } from '../lib/stats.js';
+import { exerciseSummary, primeEstimate, calibrateDecay, trainingPeriods, todayStr, addDays, daysBetween } from '../lib/stats.js';
 import { topSetText, makeT, dateShort, dateDay, dateMonthYear, dateMedium, agoLong, durLong, wu, wv, unitLabelFor, num } from '../lib/i18n.js';
 import { Card, Label, Stat, Delta, DeltaPill, Hero, CardTitle, CountUp, Segmented, Sparkline, PRBadge, Icon, COLORS } from '../ui/kit.jsx';
 import PageHeader from '../ui/PageHeader.jsx';
@@ -38,9 +38,9 @@ function RecordLine({ sum, unit, lang, t }) {
 }
 
 // Verso il prime: per ogni esercizio selezionato, stima di quando tornerai al tuo massimo
-function PrimeCard({ names, model, colorOf, exLang, lang }) {
+function PrimeCard({ names, model, colorOf, exLang, lang, unit, decayScale }) {
   const today = todayStr();
-  const rows = names.map(n => ({ n, est: primeEstimate(model.history[n], today) })).filter(r => r.est);
+  const rows = names.map(n => ({ n, est: primeEstimate(model.history[n], today, decayScale) })).filter(r => r.est);
   if (!rows.length) return null;
   return (
     <Card>
@@ -55,11 +55,19 @@ function PrimeCard({ names, model, colorOf, exLang, lang }) {
                 : <span className="prime-pct">{Math.round(est.ratio * 100)}% del record</span>}
             </div>
             <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
-            {est.prime && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
+            {est.decay.expected && (
+              <p className="prime-txt">
+                Fermo da {est.decay.idle} giorni: oggi stimo {est.decay.expected.bw ? `${est.decay.expected.reps} ${lang === 'en' ? 'reps' : 'rip.'}` : `${wu(est.decay.expected.kg, unit, n)} × ${est.decay.expected.reps}`} ({Math.round(est.decay.loss * 1000) / 10}% in meno{est.last.topReps ? `, ultima ${est.last.bw ? `${est.last.topReps} ${lang === 'en' ? 'reps' : 'rip.'}` : `${wu(est.last.topKg, unit, n)} × ${est.last.topReps}`}` : ''}).
+              </p>
+            )}
+            {est.prime && !est.decay.expected && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
+            {est.prime && est.decay.expected && <p className="prime-txt fire-txt">Anche col calo resti nel prime.</p>}
             {!est.prime && (
               <>
                 <div className="prime-eta"><b>~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</b><span>per tornare al prime</span></div>
-                {est.kind === 'reattain' ? (
+                {est.kind === 'layoff' ? (
+                  <p className="prime-txt">Dopo {est.n === 1 ? 'una pausa simile' : `${est.n} pause simili`} sei rientrato nel prime in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</p>
+                ) : est.kind === 'reattain' ? (
                   <p className="prime-txt">
                     {est.n === 1
                       ? <>Partendo da una prestazione come questa ({est.exact ? 'identica, ' : ''}dal {dateMedium(lang, est.from.date)}) sei rientrato nel prime in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</>
@@ -151,7 +159,7 @@ function TrendCurves({ runs, single, xAxisMap, yAxisMap, offset }) {
   );
 }
 
-function ProgressChart({ model, selected, lang, exLang, unit, range, bands, t, shift = 0, setShift }) {
+function ProgressChart({ model, selected, lang, exLang, unit, range, bands, t, shift = 0, setShift, decayScale }) {
   const today = todayStr();
   const dragRef = React.useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -159,7 +167,7 @@ function ProgressChart({ model, selected, lang, exLang, unit, range, bands, t, s
   const series = selected.map((name, i) => ({ u: uOf(name), name, label: translateExercise(name, exLang), color: COLORS.series[i % COLORS.series.length], bw: model.history[name][0].bw && model.history[name].every(s => s.bw) }));
 
   // Punto "ultima volta a questo livello" di ogni esercizio (lo stesso usato dalla stima del prime)
-  const levelTs = useMemo(() => Object.fromEntries(selected.map(n => [n, primeEstimate(model.history[n], today)?.from?.ts ?? null])), [selected, model, today]);
+  const levelTs = useMemo(() => Object.fromEntries(selected.map(n => [n, primeEstimate(model.history[n], today, decayScale)?.from?.ts ?? null])), [selected, model, today, decayScale]);
 
   const firstDate = useMemo(() => selected.reduce((m, n) => { const d = model.history[n][0].date; return !m || d < m ? d : m; }, null), [selected, model]);
   const W = RANGES[range];
@@ -412,6 +420,7 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
   const [picker, setPicker] = useState(false);
   const [range, setRangeRaw] = useState('6m');
   const [shift, setShift] = useState(0);
+  const decayScale = useMemo(() => calibrateDecay(model).scale, [model]);
   const setRange = r => { setRangeRaw(r); setShift(0); };
   const [bands, setBands] = useState(true);
 
@@ -528,7 +537,7 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
         </Hero>
       )}
 
-      {selected.length > 0 && <PrimeCard names={selected} model={model} colorOf={colorOf} exLang={exLang} lang={lang} />}
+      {selected.length > 0 && <PrimeCard names={selected} model={model} colorOf={colorOf} exLang={exLang} lang={lang} unit={unit} decayScale={decayScale} />}
 
       {selected.length > 0 && (
         <Card>
@@ -539,7 +548,7 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
               { value: '1y', label: t('range1y') }, { value: 'all', label: t('rangeAll') },
             ]} />
           </div>
-          <ProgressChart model={model} selected={selected} lang={lang} exLang={exLang} unit={unit} range={range} bands={bands} t={t} shift={shift} setShift={setShift} />
+          <ProgressChart model={model} selected={selected} lang={lang} exLang={exLang} unit={unit} range={range} bands={bands} t={t} shift={shift} setShift={setShift} decayScale={decayScale} />
           <div className="hr" />
           <div className="row" style={{ justifyContent: 'flex-end' }}>
             <button className="pill" onClick={() => setBands(b => !b)} style={{ color: bands ? COLORS.accent : undefined, background: bands ? 'rgba(47,140,255,.16)' : undefined }}>{bands ? t('bandsOn') : t('bandsOff')}</button>

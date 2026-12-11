@@ -322,34 +322,100 @@ function entries(hist, target, last) {
   return out;
 }
 
-export function primeEstimate(hist, today = todayStr()) {
+// ── Decadimento da stop (detraining) ─────────────────────────────────────────
+// Dopo una pausa la forza cala piano all'inizio e poi sempre più: nulla fino a ~8 giorni, ~2% a 2 settimane,
+// ~5% a 3 settimane, ~11% a 6 settimane, fino a un massimo del 22% (×scala personale, tetto 35%).
+// La scala personale si ricava dalle pause passate di tutti gli esercizi (calo reale alla prima seduta dopo il rientro).
+const DECAY_GRACE = 8, DECAY_MAX = 0.22, DECAY_TAU = 45, DECAY_CAP = 0.35;
+export function decayLoss(idle, scale = 1) {
+  if (!(idle > DECAY_GRACE)) return 0;
+  return Math.min(DECAY_CAP, scale * DECAY_MAX * (1 - Math.exp(-(idle - DECAY_GRACE) / DECAY_TAU)));
+}
+
+export function calibrateDecay(model) {
+  const obs = [], pri = [];
+  for (const name of Object.keys((model && model.history) || {})) {
+    const h = model.history[name];
+    for (let i = 1; i < h.length; i++) {
+      const idle = daysBetween(h[i - 1].date, h[i].date);
+      if (idle < 12 || idle > 150 || h[i - 1].bw !== h[i].bw || !(h[i - 1].e1rm > 0)) continue;
+      obs.push((h[i - 1].e1rm - h[i].e1rm) / h[i - 1].e1rm);
+      pri.push(decayLoss(idle, 1));
+    }
+  }
+  if (obs.length < 3) return { scale: 1, n: obs.length };
+  const raw = Math.min(2.2, Math.max(0.2, median(obs) / Math.max(0.01, median(pri))));
+  const w = obs.length / (obs.length + 25);                      // pochi dati → si resta sul valore di riferimento
+  // i dati personali spostano la curva ma non la azzerano: il rientro dopo una pausa è rumoroso (si progredisce comunque)
+  return { scale: Math.min(1.5, Math.max(0.7, 1 + (raw - 1) * w)), n: obs.length };
+}
+
+// Prestazione "equivalente" dopo il calo: stesso carico, ripetizioni ridotte (corpo libero: reps ridotte)
+function decayed(last, e1rm) {
+  const reps = last.bw ? Math.max(1, Math.round(e1rm))
+    : last.topKg > 0 ? Math.max(1, Math.round((e1rm / last.topKg - 1) * 30)) : last.topReps;
+  return { ...last, e1rm, topReps: reps };
+}
+
+// Pause passate di durata simile a quella attuale: dopo quante sedute sei rientrato nel prime precedente alla pausa.
+function layoffs(hist, idle) {
+  const out = [];
+  let runBest = hist[0].e1rm;
+  for (let g = 1; g < hist.length; g++) {
+    const pre = hist[g - 1];
+    runBest = Math.max(runBest, pre.e1rm);
+    const gap = daysBetween(pre.date, hist[g].date);
+    if (gap < Math.max(12, idle * 0.5) || gap > idle * 2) continue;
+    if (pre.e1rm < runBest - tolOf(runBest, pre.bw)) continue;     // prima della pausa non eri nel prime
+    const need = pre.e1rm - tolOf(pre.e1rm, pre.bw);
+    let m = -1;
+    for (let k = g; k < hist.length && k < g + 12; k++) if (hist[k].e1rm >= need) { m = k; break; }
+    if (m < 0) { if (hist.length - g >= 12) out.push({ sessions: 12, days: activeDays(hist, g, g + 11) }); continue; }
+    out.push({ sessions: m - g + 1, days: m > g ? activeDays(hist, g, m) : 1 });
+  }
+  return out.slice(-3);
+}
+
+export function primeEstimate(hist, today = todayStr(), decayScale = 1) {
   if (!hist || hist.length < 2) return null;
   const last = hist[hist.length - 1];
   let bi = 0;
   hist.forEach((s, i) => { if (s.e1rm > hist[bi].e1rm) bi = i; });
   const best = hist[bi];
   if (!(best.e1rm > 0)) return null;
-  const ratio = last.e1rm / best.e1rm;
+  const idle = Math.max(0, daysBetween(last.date, today));
+  const loss = decayLoss(idle, decayScale);
+  const eff = loss > 0 ? decayed(last, last.e1rm * (1 - loss)) : last;   // livello atteso se ti alleni oggi
+  const ratio = eff.e1rm / best.e1rm, ratioLast = last.e1rm / best.e1rm;
   const target = best.e1rm - tolOf(best.e1rm, last.bw);
-  if (bi === hist.length - 1 || last.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio) };
+  const decay = { idle, loss, expected: loss > 0 ? { kg: last.topKg, reps: eff.topReps, bw: last.bw } : null };
+  if (eff.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio), ratioLast: Math.min(1, ratioLast), decay };
+  const base = { prime: false, last, best, ratio, ratioLast, decay };
 
-  // 1) precedenti reali
-  const eps = entries(hist, target, last).slice(-3);
-  if (eps.length) {
-    const days = Math.max(1, Math.round(median(eps.map(e => e.days))));
-    const sessions = Math.max(1, Math.round(median(eps.map(e => e.sessions))));
-    const ref = eps[eps.length - 1];
-    return { prime: false, kind: 'reattain', last, best, ratio, n: eps.length, from: ref.from, days, sessions, exact: ref.exact };
+  // 0) il prime c'era, l'ha tolto la pausa: guarda come sei rientrato dalle pause simili
+  if (last.e1rm >= target - 1e-9) {
+    const lo = layoffs(hist, idle);
+    if (lo.length) return { ...base, kind: 'layoff', n: lo.length, from: null,
+      sessions: Math.max(1, Math.round(median(lo.map(x => x.sessions)))), days: Math.max(1, Math.round(median(lo.map(x => x.days)))) };
   }
 
-  // 2) ritmo medio di progressione
+  // 1) precedenti reali dal livello atteso oggi
+  const eps = entries(hist, target, eff).slice(-3);
+  if (eps.length) {
+    const ref = eps[eps.length - 1];
+    return { ...base, kind: 'reattain', n: eps.length, from: ref.from, exact: ref.exact,
+      days: Math.max(1, Math.round(median(eps.map(e => e.days)))), sessions: Math.max(1, Math.round(median(eps.map(e => e.sessions)))) };
+  }
+
+  // 2) ritmo medio di progressione; la parte persa per la pausa si recupera più in fretta (memoria muscolare)
   const step = typicalStep(hist);
-  const gap = (target - last.e1rm) / (last.bw ? 1 : last.e1rm);          // reps (corpo libero) o frazione di 1RM
+  const rel = x => (last.bw ? x : x / last.e1rm);
   const stepAbs = last.bw ? Math.max(1, Math.round(last.e1rm * step)) : step;
-  const sessions = Math.max(1, Math.min(12, Math.ceil(gap / stepAbs)));
+  const gapAbs = target - eff.e1rm;
+  const gapDec = Math.min(gapAbs, Math.max(0, last.e1rm - eff.e1rm));
+  const sessions = Math.max(1, Math.min(12, Math.ceil(rel(gapDec) / (stepAbs * 2.5) + rel(gapAbs - gapDec) / stepAbs)));
   const gaps = []; for (let i = 1; i < hist.length; i++) gaps.push(Math.min(GAP_CAP, daysBetween(hist[i - 1].date, hist[i].date)));
-  const days = Math.max(1, Math.round(sessions * median(gaps)));
-  return { prime: false, kind: 'model', last, best, ratio, from: null, days, sessions, step };
+  return { ...base, kind: 'model', from: null, step, sessions, days: Math.max(1, Math.round(sessions * median(gaps))) };
 }
 
 export const trainingPeriods = raw => analyzeTrainingPeriods(raw);

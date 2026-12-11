@@ -389,8 +389,12 @@ export function primeEstimate(hist, today = todayStr(), decayScale = 1) {
   const ratio = eff.e1rm / best.e1rm, ratioLast = last.e1rm / best.e1rm;
   const target = best.e1rm - tolOf(best.e1rm, last.bw);
   const decay = { idle, loss, expected: loss > 0 ? { kg: last.topKg, reps: eff.topReps, bw: last.bw } : null };
-  if (eff.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio), ratioLast: Math.min(1, ratioLast), decay };
-  const base = { prime: false, last, best, ratio, ratioLast, decay };
+  // prestazione attesa oggi (carico × ripetizioni) e minima per rientrare nel prime allo stesso carico
+  const perf = { kg: last.topKg, reps: eff.topReps, bw: last.bw };
+  const needReps = last.bw ? Math.max(1, Math.ceil(target - 1e-9)) : last.topKg > 0 ? Math.max(1, Math.ceil((target / last.topKg - 1) * 30 - 1e-9)) : last.topReps;
+  const need = { kg: last.topKg, reps: needReps, bw: last.bw };
+  if (eff.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio), ratioLast: Math.min(1, ratioLast), decay, perf, need };
+  const base = { prime: false, last, best, ratio, ratioLast, decay, perf, need };
 
   // 0) il prime c'era, l'ha tolto la pausa: guarda come sei rientrato dalle pause simili
   if (last.e1rm >= target - 1e-9) {

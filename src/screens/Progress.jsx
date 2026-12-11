@@ -41,6 +41,7 @@ function RecordLine({ sum, unit, lang, t }) {
 function PrimeCard({ names, model, colorOf, exLang, lang, unit, decayScale }) {
   const today = todayStr();
   const rows = names.map(n => ({ n, est: primeEstimate(model.history[n], today, decayScale) })).filter(r => r.est);
+  const perfTxt = (x, n) => (x.bw ? `${x.reps} ${lang === 'en' ? 'reps' : 'rip.'}` : `${wu(x.kg, unit, n)} × ${x.reps}`);
   if (!rows.length) return null;
   return (
     <Card>
@@ -55,16 +56,15 @@ function PrimeCard({ names, model, colorOf, exLang, lang, unit, decayScale }) {
                 : <span className="prime-pct">{Math.round(est.ratio * 100)}% del record</span>}
             </div>
             <div className="prime-bar"><i style={{ width: `${Math.max(4, Math.round(est.ratio * 100))}%`, background: est.prime ? 'linear-gradient(90deg,#FF3D2E,#FF8A1F 55%,#FFC83A)' : colorOf(n) }} /></div>
+            <div className="prime-eta"><b>{perfTxt(est.perf, n)}</b><span>stima oggi</span></div>
             {est.decay.expected && (
-              <p className="prime-txt">
-                Fermo da {est.decay.idle} giorni: oggi stimo {est.decay.expected.bw ? `${est.decay.expected.reps} ${lang === 'en' ? 'reps' : 'rip.'}` : `${wu(est.decay.expected.kg, unit, n)} × ${est.decay.expected.reps}`} ({Math.round(est.decay.loss * 1000) / 10}% in meno{est.last.topReps ? `, ultima ${est.last.bw ? `${est.last.topReps} ${lang === 'en' ? 'reps' : 'rip.'}` : `${wu(est.last.topKg, unit, n)} × ${est.last.topReps}`}` : ''}).
-              </p>
+              <p className="prime-txt">Fermo da {est.decay.idle} giorni: −{Math.round(est.decay.loss * 1000) / 10}% rispetto all'ultima ({perfTxt({ kg: est.last.topKg, reps: est.last.topReps, bw: est.last.bw }, n)}).</p>
             )}
             {est.prime && !est.decay.expected && <p className="prime-txt fire-txt">{est.ratio >= 0.9999 ? 'Sei al massimo su questo esercizio.' : 'Sei a meno di una ripetizione dal tuo record.'}</p>}
             {est.prime && est.decay.expected && <p className="prime-txt fire-txt">Anche col calo resti nel prime.</p>}
             {!est.prime && (
               <>
-                <div className="prime-eta"><b>~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</b><span>per tornare al prime</span></div>
+                <p className="prime-txt"><b>Prime da {perfTxt(est.need, n)}</b> · ~ {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}</p>
                 {est.kind === 'layoff' ? (
                   <p className="prime-txt">Dopo {est.n === 1 ? 'una pausa simile' : `${est.n} pause simili`} sei rientrato nel prime in {est.sessions} {est.sessions === 1 ? 'seduta' : 'sedute'}.</p>
                 ) : est.kind === 'reattain' ? (

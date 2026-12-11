@@ -352,9 +352,13 @@ export function calibrateDecay(model) {
 
 // Prestazione "equivalente" dopo il calo: stesso carico, ripetizioni ridotte (corpo libero: reps ridotte)
 function decayed(last, e1rm) {
-  const reps = last.bw ? Math.max(1, Math.round(e1rm))
-    : last.topKg > 0 ? Math.max(1, Math.round((e1rm / last.topKg - 1) * 30)) : last.topReps;
-  return { ...last, e1rm, topReps: reps };
+  if (last.bw) return { ...last, e1rm, topReps: Math.max(1, Math.round(e1rm)) };
+  if (!(last.topKg > 0)) return { ...last, e1rm };
+  const reps = Math.round((e1rm / last.topKg - 1) * 30);
+  if (reps >= 3) return { ...last, e1rm, topReps: reps };
+  // calo molto grande: lo stesso carico non è più realistico, si scende di carico a ripetizioni simili
+  const r = Math.max(3, Math.min(last.topReps, 6));
+  return { ...last, e1rm, topReps: r, topKg: Math.max(0.5, Math.round(e1rm / (1 + r / 30) * 2) / 2) };
 }
 
 // Pause passate di durata simile a quella attuale: dopo quante sedute sei rientrato nel prime precedente alla pausa.
@@ -388,11 +392,13 @@ export function primeEstimate(hist, today = todayStr(), decayScale = 1) {
   const eff = loss > 0 ? decayed(last, last.e1rm * (1 - loss)) : last;   // livello atteso se ti alleni oggi
   const ratio = eff.e1rm / best.e1rm, ratioLast = last.e1rm / best.e1rm;
   const target = best.e1rm - tolOf(best.e1rm, last.bw);
-  const decay = { idle, loss, expected: loss > 0 ? { kg: last.topKg, reps: eff.topReps, bw: last.bw } : null };
+  const decay = { idle, loss, expected: loss > 0 ? { kg: eff.topKg, reps: eff.topReps, bw: last.bw } : null };
   // prestazione attesa oggi (carico × ripetizioni) e minima per rientrare nel prime allo stesso carico
-  const perf = { kg: last.topKg, reps: eff.topReps, bw: last.bw };
-  const needReps = last.bw ? Math.max(1, Math.ceil(target - 1e-9)) : last.topKg > 0 ? Math.max(1, Math.ceil((target / last.topKg - 1) * 30 - 1e-9)) : last.topReps;
-  const need = { kg: last.topKg, reps: needReps, bw: last.bw };
+  const perf = { kg: eff.topKg, reps: eff.topReps, bw: last.bw };
+  // il "prime da" usa il carico del record e non supera mai le ripetizioni che hai già fatto lì
+  const needReps = best.bw ? Math.max(1, Math.min(best.topReps, Math.ceil(target - 1e-9)))
+    : best.topKg > 0 ? Math.max(1, Math.min(best.topReps, Math.ceil((target / best.topKg - 1) * 30 - 1e-9))) : best.topReps;
+  const need = { kg: best.topKg, reps: needReps, bw: best.bw };
   if (eff.e1rm >= target - 1e-9) return { prime: true, last, best, ratio: Math.min(1, ratio), ratioLast: Math.min(1, ratioLast), decay, perf, need };
   const base = { prime: false, last, best, ratio, ratioLast, decay, perf, need };
 

@@ -32,9 +32,9 @@ function PrimePanel({ est, name, unit, lang, t, color }) {
     <div className={`pp ${est.prime ? 'ok' : ''}`}>
       <div className="pp-top">
         <span className="pp-k">Prime</span>
+        <div className="pp-bar"><i style={{ width: `${pct}%`, background: est.prime ? undefined : color }} /></div>
         {est.prime ? <span className="pp-fire">{FLAME}Nel prime</span> : <span className="pp-pct">{Math.round(est.ratio * 100)}%</span>}
       </div>
-      <div className="pp-bar"><i style={{ width: `${pct}%`, background: est.prime ? undefined : color }} /></div>
       <div className="pp-cols">
         <div className="pp-col">
           <span className="pp-k">Record</span>
@@ -67,13 +67,17 @@ function ExerciseHero({ name, sum, est, unit, lang, exLang, t, group }) {
     <div className="hero blue">
       <div className="hero-grain" aria-hidden="true" />
       <div className="row between"><span className="hero-eyebrow">{translateExercise(name, exLang)}</span><span className="hero-tag">{group}</span></div>
-      <div className="hero-ago">Ultima performance · {agoLong(lang, last.date)}</div>
-      <div className="hero-num">
-        {last.bw
-          ? <><CountUp to={last.topReps} /><small>{t('reps')}</small></>
-          : <><CountUp to={wv(last.topKg, u)} decimals={wv(last.topKg, u) % 1 ? 1 : 0} /><small>{unitLabelFor(name, unit)}</small><span className="hero-x">× {last.topReps}</span></>}
+      <div className="hero-main">
+        <div>
+          <div className="hero-ago">Ultima performance · {agoLong(lang, last.date)}</div>
+          <div className="hero-num">
+            {last.bw
+              ? <><CountUp to={last.topReps} /><small>{t('reps')}</small></>
+              : <><CountUp to={wv(last.topKg, u)} decimals={wv(last.topKg, u) % 1 ? 1 : 0} /><small>{unitLabelFor(name, unit)}</small><span className="hero-x">× {last.topReps}</span></>}
+          </div>
+        </div>
+        <div className="hero-deltas"><DeltaPill v={sum.delta30} label="30 gg" /><DeltaPill v={sum.delta90} label="90 gg" /></div>
       </div>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}><DeltaPill v={sum.delta30} label="30 gg" /><DeltaPill v={sum.delta90} label="90 gg" /></div>
       <PrimePanel est={est} name={name} unit={unit} lang={lang} t={t} color="rgba(255,255,255,.92)" />
     </div>
   );
@@ -326,20 +330,20 @@ function SummaryCard({ name, color, model, lang, exLang, unit, t, decayScale }) 
   const lastTxt = perfText({ kg: last.topKg, reps: last.topReps, bw: last.bw }, name, unit, t);
   return (
     <Card>
-      <div className="row between" style={{ marginBottom: 10 }}>
+      <div className="row between" style={{ marginBottom: 8 }}>
         <span className="row" style={{ gap: 8 }}><span className="dot" style={{ background: color }} /><span className="ex-name">{translateExercise(name, exLang)}</span></span>
         <span className="label">{translateGroup(model.groupOf[name], lang)}</span>
       </div>
-      <div style={{ display: 'grid', gap: 8 }}>
-        <Stat value={lastTxt} label="Ultima performance" sub={agoLong(lang, last.date)} />
-        <div className="grid2" style={{ gap: 8 }}>
-          <Stat value={<Delta v={sum.delta30} digits={1} />} label={t('change30')} />
-          <Stat value={<Delta v={sum.delta90} digits={1} />} label={t('change90')} />
+      <div className="hero-main">
+        <div>
+          <div className="label">Ultima performance · {agoLong(lang, last.date)}</div>
+          <div className="sum-v">{lastTxt}</div>
         </div>
+        <div className="hero-deltas"><DeltaPill v={sum.delta30} label="30 gg" /><DeltaPill v={sum.delta90} label="90 gg" /></div>
       </div>
       <div className="pp-card"><PrimePanel est={primeEstimate(model.history[name], todayStr(), decayScale)} name={name} unit={unit} lang={lang} t={t} color={color} /></div>
-      <div style={{ marginTop: 12 }}><Sparkline values={spark} color={color} height={38} area={false} /></div>
-      <div className="row between muted mono" style={{ fontSize: 11, marginTop: 8 }}>
+      <div style={{ marginTop: 10 }}><Sparkline values={spark} color={color} height={34} area={false} /></div>
+      <div className="row between muted mono" style={{ fontSize: 11, marginTop: 4 }}>
         <span>{sum.sessions} {t('sessions').toLowerCase()}</span><span>{num(sum.perWeek, 1)} {t('perWeek')}</span>
       </div>
     </Card>
@@ -532,17 +536,16 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
 
       {selected.length > 0 && (
         <Card>
-          <div className="row between" style={{ marginBottom: 12 }}>
+          <div className="row between" style={{ marginBottom: 10 }}>
             <span className="ct">{t('trend')}</span>
             <Segmented small value={range} onChange={setRange} options={[
               { value: '1m', label: t('range1m') }, { value: '3m', label: t('range3m') }, { value: '6m', label: t('range6m') },
               { value: '1y', label: t('range1y') }, { value: 'all', label: t('rangeAll') },
             ]} />
           </div>
-          <ProgressChart model={model} selected={selected} lang={lang} exLang={exLang} unit={unit} range={range} bands={bands} t={t} shift={shift} setShift={setShift} decayScale={decayScale} />
-          <div className="hr" />
-          <div className="row" style={{ justifyContent: 'flex-end' }}>
-            <button className="pill" onClick={() => setBands(b => !b)} style={{ color: bands ? COLORS.accent : undefined, background: bands ? 'rgba(47,140,255,.16)' : undefined }}>{bands ? t('bandsOn') : t('bandsOff')}</button>
+          <div style={{ position: 'relative' }}>
+            <ProgressChart model={model} selected={selected} lang={lang} exLang={exLang} unit={unit} range={range} bands={bands} t={t} shift={shift} setShift={setShift} decayScale={decayScale} />
+            <button className="pill bands-pill" onClick={() => setBands(b => !b)} style={{ color: bands ? COLORS.accent : undefined, background: bands ? 'rgba(47,140,255,.16)' : undefined }}>Fasce</button>
           </div>
         </Card>
       )}

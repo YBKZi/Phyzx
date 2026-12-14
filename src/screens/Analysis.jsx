@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { translateExercise, GROUP_COLOR } from '../lib/core.js';
+import { translateExercise, translateGroup, GROUP_COLOR } from '../lib/core.js';
 import { todayStr } from '../lib/stats.js';
 import { buildAnalysis, improvementByPeriod } from '../lib/analytics.js';
 import { dateShort, dateDay, wu, num, pct } from '../lib/i18n.js';
@@ -207,7 +207,7 @@ export default function Analysis({ model, unit, onFile, importing, msg, profile,
         </div>
         <div style={{ display: 'grid', gap: 13 }}>
           {a.groups.map(g => (
-            <HBar key={g.group} dot={gColor(g.group)} color={gColor(g.group)} label={g.group} frac={g.share90} mark={g.shareAll}
+            <HBar key={g.group} dot={gColor(g.group)} color={gColor(g.group)} label={translateGroup(g.group, 'it')} frac={g.share90} mark={g.shareAll}
               value={`${Math.round(g.share90 * 100)}% · ${num(g.perWeek90, 1)}/sett.`} />
           ))}
         </div>

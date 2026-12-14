@@ -208,7 +208,7 @@ export const GROUP_NAME_EN = {
   Tricipiti: 'Triceps', Gambe: 'Legs', Addominali: 'Abs', Avambracci: 'Forearms', Altro: 'Other',
 };
 export function translateGroup(name, lang) {
-  if (lang === 'it') return name;
+  if (lang === 'it') return name === 'Schiena' ? 'Dorso' : name;
   return GROUP_NAME_EN[name] || name;
 }
 

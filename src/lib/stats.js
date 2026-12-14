@@ -382,6 +382,8 @@ function layoffs(hist, idle) {
 }
 
 export function primeEstimate(hist, today = todayStr(), decayScale = 1) {
+  // Serie con zavorra e a corpo libero non sono confrontabili: si usano solo le sedute dello stesso tipo dell'ultima
+  if (hist && hist.length) { const bw = hist[hist.length - 1].bw; hist = hist.filter(s => s.bw === bw); }
   if (!hist || hist.length < 2) return null;
   const last = hist[hist.length - 1];
   let bi = 0;

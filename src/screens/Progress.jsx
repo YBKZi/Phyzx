@@ -37,9 +37,8 @@ function PrimePanel({ est, name, unit, lang, t, color }) {
       </div>
       <div className="pp-cols">
         <div className="pp-col">
-          <span className="pp-k">Record</span>
+          <span className="pp-k">{dateMedium(lang, est.best.date)}</span>
           <span className="pp-v">{perfText({ kg: est.best.topKg, reps: est.best.topReps, bw: est.best.bw }, name, unit, t)}</span>
-          <span className="pp-s">{dateMedium(lang, est.best.date)}</span>
         </div>
         {showNow && (
           <div className="pp-col mid">

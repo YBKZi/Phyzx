@@ -2,7 +2,7 @@
 // Il database è chiuso: si può solo chiamare phyzx_pull / phyzx_push con la chiave giusta (il server ne salva solo l'impronta).
 import { WORKOUT_DATA_KEY } from './core.js';
 import { mergeRows, normalizeRows } from './stats.js';
-import { keyFor, FAV_BASE, loadProfiles, saveProfiles, PROFILES_KEY, ACTIVE_KEY } from './profiles.js';
+import { keyFor, FAV_BASE, FAVU_BASE, loadProfiles, saveProfiles, PROFILES_KEY, ACTIVE_KEY } from './profiles.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 export const KEY_STORE = 'phyzx-key';
@@ -54,14 +54,15 @@ export function addDeleted(id) { const d = new Set(deletedIds()); d.add(id); set
 
 export function snapshot() {
   const profiles = loadProfiles();
-  const rows = {}, favs = {};
+  const rows = {}, favs = {}, favu = {};
   profiles.forEach(p => {
+    favu[p.id] = +get(keyFor(FAVU_BASE, p.id)) || 0;
     const r = parseJson(get(keyFor(WORKOUT_DATA_KEY, p.id)), []);
     rows[p.id] = Array.isArray(r) ? normalizeRows(r) : [];
     const f = parseJson(get(keyFor(FAV_BASE, p.id)), []);
     favs[p.id] = Array.isArray(f) ? f : [];
   });
-  return { profiles, rows, favs, del: deletedIds() };
+  return { profiles, rows, favs, favu, del: deletedIds() };
 }
 
 export function applySnapshot(s) {
@@ -71,6 +72,7 @@ export function applySnapshot(s) {
   s.profiles.forEach(p => {
     set(keyFor(WORKOUT_DATA_KEY, p.id), JSON.stringify(s.rows[p.id] || []));
     set(keyFor(FAV_BASE, p.id), JSON.stringify(s.favs[p.id] || []));
+    set(keyFor(FAVU_BASE, p.id), String((s.favu || {})[p.id] || 0));
   });
   s.del.forEach(id => { if (!keep.has(id)) { del(keyFor(WORKOUT_DATA_KEY, id)); del(keyFor(FAV_BASE, id)); } });
 }
@@ -92,21 +94,25 @@ export function merge(a, b) {
     if (!cur || (p.u || 0) > (cur.u || 0)) byId.set(p.id, p);
   });
   const profiles = [...byId.values()].map(p => ({ ...p, re: Math.max(reOf(a, p.id), reOf(b, p.id)) || undefined }));
-  const rows = {}, favs = {};
+  const rows = {}, favs = {}, favu = {};
   profiles.forEach(p => {
     const ra = (a.rows || {})[p.id] || [], rb = (b.rows || {})[p.id] || [];
     const ea = reOf(a, p.id), eb = reOf(b, p.id);
     // un import che sostituisce i dati (epoca più recente) vince: unirlo ai vecchi riporterebbe righe doppie
     rows[p.id] = ea > eb ? ra : eb > ea ? rb : mergeRows(ra, rb).merged;
-    favs[p.id] = [...new Set([...((a.favs || {})[p.id] || []), ...((b.favs || {})[p.id] || [])])];
+    // preferiti: vince l'ultima modifica (così una stellina tolta non torna dal cloud); senza date si uniscono
+    const fa = (a.favs || {})[p.id] || [], fb = (b.favs || {})[p.id] || [];
+    const ua = (a.favu || {})[p.id] || 0, ub = (b.favu || {})[p.id] || 0;
+    favs[p.id] = ua > ub ? fa : ub > ua ? fb : [...new Set([...fa, ...fb])];
+    favu[p.id] = Math.max(ua, ub);
   });
-  return { profiles: profiles.length ? profiles : loadProfiles(), rows, favs, del: [...gone] };
+  return { profiles: profiles.length ? profiles : loadProfiles(), rows, favs, favu, del: [...gone] };
 }
 
 const canon = s => JSON.stringify({
   p: [...s.profiles].sort((x, y) => x.id.localeCompare(y.id)).map(p => [p.id, p.name, p.color, p.u || 0, p.re || 0]),
   r: Object.keys(s.rows).sort().map(id => [id, s.rows[id].map(r => JSON.stringify(r)).sort()]),
-  f: Object.keys(s.favs).sort().map(id => [id, [...s.favs[id]].sort()]),
+  f: Object.keys(s.favs).sort().map(id => [id, [...s.favs[id]].sort(), (s.favu || {})[id] || 0]),
   d: [...s.del].sort(),
 });
 const same = (a, b) => canon(a) === canon(b);

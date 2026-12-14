@@ -5,6 +5,7 @@ import { WORKOUT_DATA_KEY } from './core.js';
 export const PROFILES_KEY = 'phyzx-profiles';
 export const ACTIVE_KEY = 'phyzx-profile-active';
 export const FAV_BASE = 'phyzx-favorites';
+export const FAVU_BASE = 'phyzx-favorites-u';   // quando i preferiti sono stati modificati l'ultima volta (vince la modifica più recente)
 export const PROFILE_COLORS = ['#2F8CFF', '#FFC439', '#A78BFA', '#FF7A59', '#1FD17A', '#F472B6'];
 export const NAME_MAX = 16;
 
@@ -51,5 +52,5 @@ export function workoutCount(id) {
 
 export function wipeProfileData(id) {
   del(keyFor(WORKOUT_DATA_KEY, id));
-  del(keyFor(FAV_BASE, id));
+  del(keyFor(FAV_BASE, id)); del(keyFor(FAVU_BASE, id));
 }

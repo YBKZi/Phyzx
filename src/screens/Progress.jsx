@@ -5,7 +5,7 @@ import { exerciseSummary, primeEstimate, calibrateDecay, trainingPeriods, todayS
 import { topSetText, makeT, dateShort, dateDay, dateMonthYear, dateMedium, agoLong, durLong, wu, wv, unitLabelFor, num } from '../lib/i18n.js';
 import { Card, Label, Stat, Delta, DeltaPill, Hero, CardTitle, CountUp, Segmented, Sparkline, PRBadge, Icon, COLORS } from '../ui/kit.jsx';
 import PageHeader from '../ui/PageHeader.jsx';
-import { keyFor, FAV_BASE } from '../lib/profiles.js';
+import { keyFor, FAV_BASE, FAVU_BASE } from '../lib/profiles.js';
 import { trendsFor, slopeClass } from '../lib/trend.js';
 import { touch } from '../lib/sync.js';
 
@@ -440,7 +440,7 @@ export default function Progress({ model, lang, exLang, unit, onFile, importing,
     const removing = favs.includes(name);
     const next = removing ? favs.filter(n => n !== name) : [...favs, name];
     setFavs(next);
-    try { localStorage.setItem(keyFor(FAV_BASE, profileId), JSON.stringify(next)); } catch (e) { /* noop */ }
+    try { localStorage.setItem(keyFor(FAV_BASE, profileId), JSON.stringify(next)); localStorage.setItem(keyFor(FAVU_BASE, profileId), String(Date.now())); } catch (e) { /* noop */ }
     setTimeout(touch, 0);
     // Tolta la stellina, l'esercizio sparisce anche dalla riga dei chip: quindi va deselezionato.
     // Se era l'ultimo selezionato, si passa al primo preferito rimasto.

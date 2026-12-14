@@ -66,9 +66,9 @@ function ExerciseHero({ name, sum, est, unit, lang, exLang, t, group }) {
     <div className="hero blue">
       <div className="hero-grain" aria-hidden="true" />
       <div className="row between"><span className="hero-eyebrow">{translateExercise(name, exLang)}</span><span className="hero-tag">{group}</span></div>
+      <div className="hero-ago">Ultima performance · {agoLong(lang, last.date)}</div>
       <div className="hero-main">
         <div>
-          <div className="hero-ago">Ultima performance · {agoLong(lang, last.date)}</div>
           <div className="hero-num">
             {last.bw
               ? <><CountUp to={last.topReps} /><small>{t('reps')}</small></>

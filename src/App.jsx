@@ -9,7 +9,7 @@ import { ProfileButton, ProfileSheet } from './ui/Profiles.jsx';
 import { keyFor, loadProfiles, saveProfiles, loadActive, saveActive, newProfile, cleanName, wipeProfileData } from './lib/profiles.js';
 import { readKeyFromUrl, storedKey, storeKey, clearKey, verifyKey, resetLocal, syncNow, touch, addDeleted, setSyncListener } from './lib/sync.js';
 import { NotFound, Offline } from './ui/NotFound.jsx';
-import { notifyOthers, autoEnablePush } from './lib/push.js';
+import { dropPush } from './lib/push.js';
 import Recent from './screens/Recent.jsx';
 import Analysis from './screens/Analysis.jsx';
 import Progress from './screens/Progress.jsx';
@@ -88,7 +88,7 @@ function Main({ syncKey, onInvalid }) {
       if (ev.changed) reload();
     });
     runSync();
-    autoEnablePush();
+    dropPush();
     const vis = () => { if (document.visibilityState === 'visible') runSync(); };
     document.addEventListener('visibilitychange', vis);
     return () => { document.removeEventListener('visibilitychange', vis); setSyncListener(null); };
@@ -155,7 +155,6 @@ function Main({ syncKey, onInvalid }) {
       setRaw(merged);
       setMsg({ ok: true, text: t('imported')(added, n) + (shared && profile ? ` (${profile.name})` : '') });
       touch();
-      if (added > 0) setTimeout(() => notifyOthers(profile.name, added), 2500);   // dopo la sincronizzazione, così chi apre trova già i dati
     } catch (e) {
       setMsg({ ok: false, text: t('importError') });
     } finally { setImporting(false); }

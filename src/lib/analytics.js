@@ -133,7 +133,7 @@ export function buildAnalysis(model, today = todayStr()) {
   stagnant.sort((a, b) => b.days - a.days);
   bests.sort((a, b) => b.sessions - a.sessions);
   const avgChange = movers.length ? mean(movers.map(m => m.pct)) : null;
-  const frequent = model.exerciseList.slice(0, 8);
+  const frequent = [...model.exerciseList].sort((a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name)).slice(0, 8);
 
   // ── Range di ripetizioni (serie con carico) ──
   const buckets = [{ k: '1–5', min: 1, max: 5, n: 0 }, { k: '6–8', min: 6, max: 8, n: 0 }, { k: '9–12', min: 9, max: 12, n: 0 }, { k: '13–20', min: 13, max: 20, n: 0 }, { k: '21+', min: 21, max: 999, n: 0 }];

@@ -182,7 +182,7 @@ export function buildModel(rawIn) {
   const exerciseList = Object.keys(history).map(name => {
     const last = history[name][history[name].length - 1].date;
     return { name, group: groupOf[name], sessions: history[name].length, last, lastPos: order.get(last).indexOf(name) };
-  }).sort((a, b) => b.sessions - a.sessions || b.last.localeCompare(a.last) || a.lastPos - b.lastPos || a.name.localeCompare(b.name));
+  }).sort((a, b) => b.last.localeCompare(a.last) || a.lastPos - b.lastPos || b.sessions - a.sessions || a.name.localeCompare(b.name));   // dal più recente
 
   return { raw, workouts, history, exerciseList, groupOf, totalSets: raw.length };
 }
